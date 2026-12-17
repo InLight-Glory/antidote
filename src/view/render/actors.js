@@ -17,7 +17,6 @@
   var LOST = 0x5c5c5c;
   var RING_STEPS = 48;
   var MAX_TRACERS = 16;
-  var FLARE_LIGHTS = 2;
 
   function create(T, scene, camera, opts) {
     var ground = opts.ground;
@@ -223,14 +222,10 @@
       delete bugs[id];
     }
 
-    // ---- flares, lights, tracers ----------------------------------------------------------------
+    // ---- flares, tracers -------------------------------------------------------------------------
+    // Flares glow without a PointLight: each extra light costs every lit fragment (halves fps on
+    // software WebGL).
     var flares = {};
-    var lights = [];
-    for (var li = 0; li < FLARE_LIGHTS; li++) {
-      var L = new T.PointLight(0xff6a3a, 0, 14, 2);
-      scene.add(L);
-      lights.push(L);
-    }
     var flareRadius = A.dataApi.bal('combat.gadgets.flareRadius');
 
     function makeFlare(rec) {
@@ -312,7 +307,7 @@
       kick = Math.max(0, kick - dt * 5);
       aimBlend += ((p.aim && p.weapon !== 'baton' ? 1 : 0) - aimBlend) * Math.min(1, dt * 12);
       var bob = p.sprinting ? Math.sin(clock * 12) * 0.012 : 0;
-      vm.position.set(0.22 * (1 - aimBlend), -0.2 + 0.08 * aimBlend + bob, -0.45 + 0.08 * aimBlend + kick * 0.05);
+      vm.position.set(0.24 * (1 - aimBlend), -0.24 + 0.06 * aimBlend + bob, -0.55 + 0.08 * aimBlend + kick * 0.05);
       if (p.weapon === 'baton') {
         vm.rotation.set(-kick * 1.1, kick * 0.6, kick * 0.5);
       } else {
@@ -360,7 +355,6 @@
         if (k >= 1) { scene.remove(pf.m); pf.m.material.dispose(); puffs.splice(i, 1); }
       }
       seen = {};
-      var lit = 0;
       if (v) {
         for (i = 0; i < v.gadgets.length; i++) {
           var gr = v.gadgets[i];
@@ -371,15 +365,9 @@
           var flick = 0.75 + 0.25 * Math.sin(clock * 23 + i) * Math.sin(clock * 7.3);
           f.glow.material.opacity = 0.7 * flick * Math.min(1, gr.left);
           f.glow.scale.setScalar(0.9 + 0.3 * flick);
-          if (lit < lights.length) {
-            lights[lit].position.set(gr.x, gr.y + 0.8, gr.z);
-            lights[lit].intensity = 1.6 * flick * Math.min(1, gr.left);
-            lit++;
-          }
         }
       }
       for (id in flares) if (!seen[id]) { scene.remove(flares[id].g); flares[id].glow.material.dispose(); delete flares[id]; }
-      for (i = lit; i < lights.length; i++) lights[i].intensity = 0;
       drawTracers(v ? v.tracers : []);
       updateViewmodel(dt, ctx);
     }

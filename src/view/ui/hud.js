@@ -57,7 +57,7 @@
     var noise = el('div', 'hud-noise', rootEl);
     var hurt = el('div', 'hud-hurt', rootEl);
     var down = el('div', 'hud-down', rootEl);
-    down.innerHTML = '<div class="big">OVERWHELMED</div><div>Dragged back to the Haven. Patients in your care were lost.</div>';
+    down.innerHTML = '<div class="big">OVERWHELMED</div><div>Dragged back to the Haven with half health.</div>';
     var CARD_YAW = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
     var lastSlots = '';
 
