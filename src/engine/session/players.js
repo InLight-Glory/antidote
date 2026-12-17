@@ -94,6 +94,7 @@
       safe: true,
       invulnerable: false
     };
+    A.combat.core.equip(p);
     slots[slot] = p;
     var events = [{ type: 'player_joined', playerId: p.id, slot: slot }];
     if (state.players.leaderSlot < 0 || !slots[state.players.leaderSlot]) {
@@ -269,12 +270,13 @@
       var mx = clampUnit(it.mx);
       var mz = clampUnit(it.mz);
       var len = Math.sqrt(mx * mx + mz * mz);
-      p.sprinting = !!it.sprint && !it.crouch && len > 0 && mz > 0;
+      p.sprinting = !!it.sprint && !it.crouch && !p.aim && len > 0 && mz > 0;
       var support;
       if (len === 0) {
         support = C.supportAt(state, p.x, p.z, p.y);
       } else {
         var speed = it.crouch ? mv.crouch : (p.sprinting ? mv.sprint : mv.walk);
+        if (p.aim) speed *= A.dataApi.bal('combat.aimSpeedMul');
         mx /= len; mz /= len;
         // yaw 0 faces -Z; forward = (-sin, -cos), right = (cos, -sin)
         var s = Math.sin(p.yaw);

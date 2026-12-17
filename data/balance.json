@@ -89,6 +89,100 @@
       "depot": { "w": 6, "d": 5, "h": 4.5 }
     }
   },
+  "combat": {
+    "playerMaxHp": 100,
+    "havenHealPerSec": 6,
+    "hardLandingDmgPerM": 10,
+    "overwhelmedGraceSec": 3,
+    "aimSpeedMul": 0.6,
+    "maxHosts": 12,
+    "maxSwarm": 24,
+    "spawnEveryTicks": 30,
+    "spawnMinPlayerDist": 15,
+    "hostSpawnOffset": 3.5,
+    "kindWeights": { "drifter": 0.6, "howler": 0.25, "brute": 0.15 },
+    "hosts": {
+      "drifter": { "maxHp": 100, "stunNeeded": 1, "radius": 0.4, "height": 1.8, "walk": 1.2, "chase": 3.2, "sight": 22, "hear": 1.0, "hitDmg": 5, "hitCd": 1.5 },
+      "howler": { "maxHp": 100, "stunNeeded": 1, "radius": 0.4, "height": 1.8, "walk": 1.3, "chase": 3.6, "sight": 26, "hear": 1.2, "hitDmg": 4, "hitCd": 1.5 },
+      "brute": { "maxHp": 140, "stunNeeded": 2, "radius": 0.6, "height": 2.2, "walk": 1.0, "chase": 2.7, "sight": 20, "hear": 0.9, "hitDmg": 10, "hitCd": 2.0 }
+    },
+    "hostHitRange": 1.5,
+    "hostStunSec": 45,
+    "dartFadeSec": 20,
+    "shoveDist": 2.5,
+    "staggerSec": 0.8,
+    "patrolRadius": 7,
+    "patrolPauseSec": 3,
+    "loseSightSec": 4,
+    "investigateSec": 6,
+    "screamCooldownSec": 20,
+    "swarm": {
+      "skitter": { "hp": 30, "radius": 0.35, "height": 0.7, "speed": 5.2, "dmg": 4, "attackCd": 1.2, "attackRange": 1.3, "sight": 28, "hear": 1.3 },
+      "guard": { "hp": 80, "radius": 0.55, "height": 1.4, "speed": 3.6, "dmg": 8, "attackCd": 1.6, "attackRange": 1.6, "sight": 24, "hear": 1.1 }
+    },
+    "swarmLeashDist": 90,
+    "swarmIdleDespawnSec": 30,
+    "weapons": {
+      "tranq": { "range": 40, "hipRange": 25, "cooldown": 0.6, "mag": 4, "reloadSec": 1.6, "ammo": "tranq_dart" },
+      "baton": { "range": 2.2, "cooldown": 0.55, "dmg": 16, "arcDeg": 80 },
+      "purge": { "range": 28, "hipRange": 18, "cooldown": 1.0, "mag": 3, "reloadSec": 2.2, "ammo": "purge_canister", "dmg": 40, "splash": 2.5, "splashDmg": 20 }
+    },
+    "starterKit": { "tranq_dart": 12, "purge_canister": 6, "flare": 2, "stim": 1, "antidote_vial": 2 },
+    "gadgets": { "flareSec": 12, "flareRadius": 10, "throwDist": 6, "stimHeal": 40 },
+    "headFrac": 0.8,
+    "tracerSec": 0.25,
+    "senses": {
+      "coneDeg": 120,
+      "proximity": 3,
+      "crouchSight": 0.55,
+      "nightHostSight": 0.7,
+      "nightSwarmSight": 1.15,
+      "rainSight": 0.75
+    },
+    "lod": { "nearDist": 50, "thinkTicks": 6, "farThinkTicks": 30, "farMoveTicks": 4 }
+  },
+  "restore": {
+    "administerSec": 2.5,
+    "administerRange": 2.5,
+    "cancelRange": 3.2,
+    "stabilizeSec": 9,
+    "tranqHeadMul": 1.5,
+    "swarmWaves": 2,
+    "swarmPerWave": 4,
+    "waveAtSec": [1.0, 4.5],
+    "waveRadius": [16, 22],
+    "guardsFromWave": 1,
+    "heatPerExtraSwarm": 34,
+    "lostRadius": 40,
+    "lostLingerSec": 4,
+    "restoredFollowDist": 5,
+    "restoredLeaveDist": 90,
+    "greetLines": [
+      "Where... where am I? You found me.",
+      "The noise is gone. Thank you.",
+      "I can think again. I owe you one.",
+      "It's quiet in my head. Finally.",
+      "I remember my name. I remember everything."
+    ]
+  },
+  "noise": {
+    "lifeSec": 0.6,
+    "loudAt": 30,
+    "sprint": 12,
+    "sprintEverySec": 0.75,
+    "tranq": 9,
+    "purge": 20,
+    "baton": 6,
+    "flare": 8,
+    "hardLanding": 10,
+    "administer": 45,
+    "administerEverySec": 0.5,
+    "howlerScream": 50,
+    "rainHearMul": 0.5,
+    "heatAdminister": 10,
+    "heatScream": 15,
+    "heatDecayPerSec": 0.1
+  },
   "difficulty": {
     "nestCapBase": 3,
     "nestCapPerLevel": 1,

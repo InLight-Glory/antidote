@@ -33,7 +33,7 @@
       for (var j = 0; j < look.length; j++) {
         if (p[look[j]] !== undefined && !finiteIn(p[look[j]], -LOOK_MAX, LOOK_MAX)) return 'bad_payload';
       }
-      if (!optBool(p.sprint) || !optBool(p.crouch) || !optBool(p.jump) || !optBool(p.vault)) return 'bad_payload';
+      if (!optBool(p.sprint) || !optBool(p.crouch) || !optBool(p.jump) || !optBool(p.vault) || !optBool(p.aim)) return 'bad_payload';
       return null;
     },
     apply: function (state, cmd) {
@@ -47,8 +47,80 @@
         lookDx: clampLook((prev.lookDx || 0) + (p.lookDx || 0)),
         lookDy: clampLook((prev.lookDy || 0) + (p.lookDy || 0))
       };
+      pl.aim = !!p.aim && pl.mode === 'field';
       return { ok: true };
     }
+  });
+
+  // ---- M2 combat. None are leaderOnly: every player fights and restores. ----
+
+  function fieldPlayer(state, cmd) {
+    var pl = A.session.players.byId(state, cmd.playerId);
+    return pl.mode === 'field' ? pl : null;
+  }
+
+  // Queued; resolved by combat.step after movement so the shot uses this tick's look.
+  register({
+    type: 'fire',
+    leaderOnly: false,
+    validate: function () { return null; },
+    apply: function (state, cmd) {
+      var pl = fieldPlayer(state, cmd);
+      if (!pl) return { ok: false, reason: 'wrong_mode' };
+      pl.fireReq = true;
+      return { ok: true };
+    }
+  });
+
+  register({
+    type: 'reload',
+    leaderOnly: false,
+    validate: function () { return null; },
+    apply: function (state, cmd) {
+      var pl = fieldPlayer(state, cmd);
+      if (!pl) return { ok: false, reason: 'wrong_mode' };
+      var events = [];
+      var res = A.combat.weapons.startReload(state, pl, events);
+      return res.ok ? { ok: true, events: events } : res;
+    }
+  });
+
+  register({
+    type: 'setWeapon',
+    leaderOnly: false,
+    validate: function (p) { return A.combat.weapons.WEAPONS.indexOf(p.weapon) < 0 ? 'bad_payload' : null; },
+    apply: function (state, cmd) {
+      var pl = fieldPlayer(state, cmd);
+      if (!pl) return { ok: false, reason: 'wrong_mode' };
+      return A.combat.weapons.setWeapon(pl, cmd.payload.weapon);
+    }
+  });
+
+  register({
+    type: 'useGadget',
+    leaderOnly: false,
+    validate: function (p) {
+      return p.gadget === undefined || A.combat.weapons.GADGETS.indexOf(p.gadget) >= 0 ? null : 'bad_payload';
+    },
+    apply: function (state, cmd) {
+      var pl = A.session.players.byId(state, cmd.playerId);
+      return A.combat.weapons.useGadget(state, pl, cmd.payload.gadget);
+    }
+  });
+
+  register({
+    type: 'setGadget',
+    leaderOnly: false,
+    validate: function (p) { return A.combat.weapons.GADGETS.indexOf(p.gadget) < 0 ? 'bad_payload' : null; },
+    apply: function (state, cmd) { return A.combat.weapons.setGadget(A.session.players.byId(state, cmd.playerId), cmd.payload.gadget); }
+  });
+
+  // Hold E: {hold: true} on press, {hold: false} on release. combat.step starts/continues/cancels.
+  register({
+    type: 'administer',
+    leaderOnly: false,
+    validate: function (p) { return typeof p.hold === 'boolean' ? null : 'bad_payload'; },
+    apply: function (state, cmd) { return A.combat.restore.setHeld(A.session.players.byId(state, cmd.playerId), cmd.payload.hold); }
   });
 
   register({
