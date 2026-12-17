@@ -1,6 +1,6 @@
 # ANTIDOTE - Iceberg (architecture L1-L4)
 
-Project: **antidote2**. Status: **S3 / M3 BUILT** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
+Project: **antidote2**. Status: **S3 / M3 BUILT**; **S4 / M4 in progress** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
 Rules: `docs/STANDARDS.md`. Stages: `docs/STAGES.md`. Design summary: `docs/ANTIDOTE_OVERHAUL_SUMMARY.md`.
 
 ---
@@ -610,3 +610,105 @@ replay deterministic. **43/43 tests pass** (T01-T43).
 - Haven restock is still free (placeholder until the M4 economy); crafting is an alternative, not required.
 - Esc-menu Load reloads the page; pause only applies when `canPause` (solo / couch).
 - Old `index.php` root files are not retired yet.
+
+## L4 - M4 planned (Zones & the Map)
+
+Goal: strategic layer on the seeded world. Zones track **infestation** and **heat**; the leader
+places a **Beacon** from the live **Map** view; clearing hosts/nests and holding the beacon
+moves a zone Infested → Contested → Restored. POI buildings become enterable loot rooms.
+Full night-raid tower defense stays **M5** — M4 uses a simplified **hold-until-dawn** contest
+when a beacon is planted (swarm pressure + heat, not walls/turrets).
+
+### Zone model
+
+```
+state.zones = {
+  byKey: {
+    "zx,zz": {
+      zx, zz, tier,                    // from ZONE stream / chunk.zone
+      state: infested|contested|restored|thriving,
+      infestation: 0-100,              // lowered by curing hosts, clearing nests, time with beacon
+      heat: 0-100,                     // from combat.noise heat + beacon contest
+      beacon: null | { x, z, hp, maxHp, plantedTick, heldNights },
+      poiIds: [id],                    // POIs in this zone
+      nestCount, hostCulled,
+      revealed: bool                   // scouted / player entered
+    }
+  },
+  homeKey: "0,0"                       // HQ zone starts restored/thriving-lite
+}
+```
+
+Zone size = `balance.world.gen.zoneSizeChunks` (3) × chunkSize. Key = floor(cx/Z), floor(cz/Z).
+
+Home zone (contains Haven): starts `restored`, infestation 0, revealed. Others start `infested`
+with infestation from tier + seeded roll (deterministic).
+
+### Capture loop (M4)
+
+1. **Scout** — enter zone or Map-ping reveals it.
+2. **Reduce infestation** — restore hosts, cure nests, kill swarm in zone (weights in balance).
+3. **Anchor** — leader in Map mode places `beacon` blueprint (costs stockpile scrap/wood); only in
+   revealed non-home zones without a live beacon; snap to 1 m grid; validity = not in water/solid.
+4. **Contest** — zone → `contested`; periodic skitter waves toward beacon; beacon has HP; noise/heat rise.
+5. **Hold** — survive until next **dawn** with beacon HP > 0 and infestation below threshold → `restored`.
+   Optional: second dawn or survivor count → `thriving` (light rule: survivors >= 5 in HQ counts for home only in M4).
+
+If beacon HP hits 0: remove beacon, zone back to `infested` (infestation floor 40).
+
+### Map building placement
+
+Leader-only commands (enforce `leaderOnly: true`):
+
+- `mapPlace` { kind: 'beacon'|'stockpile'|'outpost_marker', x, z }
+- `mapCancel` { id } optional
+
+Non-leaders keep Map pan/zoom/POI marks (existing). Buildings that claim land in M4: **beacon**
+(functional), **stockpile** (deposits into base.stockpile when player dumps — light), **outpost_marker**
+(visual claim only until M5).
+
+Preview ghost in Map view (cyan valid / red invalid).
+
+### POI buildings
+
+Chunk POIs already exist. M4: `interact` on POI within range opens interior loot (1–3 rolls from
+rare/common tables into backpack) once; mark `chunkState.poiLooted: [id]`. Simple interior = view
+toast + props; no full room kits yet.
+
+### Heat / infestation tick
+
+- Reuse `combat.noise` heatByZone; sync into `zones.byKey[k].heat` each second.
+- Infestation decays when beacon present and waves fail; rises slowly if heat high and no beacon.
+- Curing a host in zone: infestation -= N; clearing nest: -= M.
+
+### Modules
+
+| File | Role |
+|------|------|
+| `src/engine/world/zones.js` | zoneKey, ensureZone, reveal, adjustInfestation, stepZones |
+| `src/engine/world/beacon.js` | place/damage/destroy, contest waves schedule |
+| `src/engine/world/build.js` | mapPlace validation, building registry in state.world.buildings |
+| `src/engine/world/poi.js` | loot-once interact |
+| Wire `step` from host.tick after combat / before or after base |
+
+### View
+
+- Map mode: zone tint overlay (infested cold / contested amber / restored warm), infestation % label,
+  beacon mesh, placement ghost + click-to-place (leader), building palette (keys or HUD buttons).
+- Field: beacon visible; compass can prefer contested beacon under attack.
+- HUD: current zone state + infestation/heat; "Place Beacon" when Map+leader.
+
+### Tests (T44+)
+
+- T44 zone grid keys; home restored; other zone infested with deterministic infestation
+- T45 reveal on enter; infestation drops on nest clear / host restore
+- T46 mapPlace beacon: leader ok, non-leader rejected; invalid overlap rejected
+- T47 contested waves damage beacon; destroy reverts zone; hold-to-dawn restores
+- T48 POI loot once; persists in chunkState / save round-trip
+- T49 buildings in getState/fromState; Map placement replay deterministic
+- Keep T01–T43 green
+
+### Out of M4
+
+Walls/turrets/traps, Watchtower forecast, multi-HQ network growth beyond marker, hive boss fight,
+full interior room kits, pause-and-order RTS.
