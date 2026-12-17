@@ -157,3 +157,71 @@ URL flags: `?autostart=1`, `?canvas=1` (force the canvas-2D fallback).
 - Nest counts depend on player count, so a chunk regenerated after someone joins can gain/lose tail nests
   (ids are prefix-stable, so `chunkState` stays valid).
 - No gamepads, split-screen, fullscreen Defense UI, 3 s invulnerability grace (M9).
+
+## L4 - M1 planned
+
+Goal: the Field view becomes a first-person walking sim on the M0 world. M0 already draws trees, rocks,
+nests, loot and POI boxes from `ChunkSpec`; M1 upgrades the camera, movement feel, collisions and weather.
+`world.gen.version` stays 1 (no change to `generateChunk` draw order).
+
+### Engine state additions
+
+```
+player += { y, vy, pitch, view: first|third, grounded, jumpHeld,
+            vaulting: null | {t, duration, startX, startZ, startY, endX, endZ, endY, peakY} }
+player.intent += { jump, vault, lookDx, lookDy }      // look deltas accumulate, consumed each tick
+state.weather = { cycle, raining, intensity, fogNear, fogFar }
+state.world.solids = [solid]                          // extra static solids (tests now, walls in M5)
+solid = { id, shape: cyl|box, x, z, r | hx,hz,rot, y0, y1 }   // derived for props, never stored per chunk
+```
+
+### Modules
+
+| File | API | Notes |
+|------|-----|-------|
+| world/chunks.js | `+ heightAtWorld(worldSeed, x, z)` | lattice heights, triangulated exactly like the renderer's terrain mesh |
+| world/collision.js (new) | `solidsForSpec`, `solidsNear`, `penetration`, `supportHeight`, `moveCapsule`, `resolveCapsuleMove`, `findVaultTarget`, `raycast` | trees/rocks/nests = vertical cylinders, POIs = oriented boxes; memoised per spec; XZ circle vs shape, vertical span decides block vs step-up |
+| world/weather.js (new) | `createState`, `rainingForCycle`, `step` | WEATHER stream keyed by `(worldSeed, cycle, 0)`; cycle = `floor(clock.tick / (cycleSec * hz))`; intensity eases toward target, fog lerps clear -> rain |
+| session/players.js | `stepMovement` rewritten, `emptyIntent` | look -> yaw/pitch, jump/vault edge-triggered, gravity, ground snap, collision slide |
+| session/commandset.js | `input` (+ lookDx/lookDy/jump/vault), `setView` (not leaderOnly) | `setView` only in Field (`wrong_mode` otherwise) |
+
+### Movement (Field only, per tick)
+
+1. Look: `yaw -= lookDx * lookSensitivity` (mouse right turns right), `pitch -= lookDy * sens` clamped
+   to `[pitchMin, pitchMax]`; Q/E turn kept. Look deltas zeroed after use.
+2. Vault in progress: tween x/z linearly, y on an arc through `peakY`; ignore other input; land at end.
+3. Jump/vault on the rising edge of `jump|vault` while grounded: vault if `findVaultTarget` finds an
+   obstacle ahead whose top is in `(feet + stepUp, feet + vaultMax]` with free landing within 3 m, else jump
+   (`vy = jumpSpeed`; `vault` alone never jumps).
+4. Horizontal: `moveCapsule` (sub-steps <= r/2, up to 4 push-out passes). A solid blocks only when its top is
+   above `feet + stepUp`; lower solids are support (step-up).
+5. Vertical: support = max(terrain, tops of overlapping low solids). Grounded and support within `stepUp`
+   -> snap; otherwise gravity; landing faster than a `fallDamageAbove` drop emits `hard_landing`
+   (no health until M2).
+6. Map/Defense: no horizontal move; an active vault finishes instantly; gravity still settles the avatar.
+
+### Weather
+
+Deterministic per cycle (180 s): `raining = WEATHER(worldSeed, cycle).next() < rainChance`. Event
+`weather_changed {raining}`. Fog near/far eased from `fogNear/fogFar` to `rainFogNear/rainFogFar`.
+
+### View
+
+- `view/render/cameraRig.js`: Field first person at eye height (crouch lower), yaw+pitch; Field third
+  person orbits `thirdPersonBack` behind a pivot at `thirdPersonHeight`, pulled in by `collision.raycast`;
+  Map top-down and Defense elevated as in M0.
+- `view/render/weatherFx.js`: rain streaks around the camera, opacity = weather intensity.
+- Renderer: fog from `state.weather` in Field; own avatar hidden in first person; avatar at `player.y`;
+  low-poly props (2-tier pines, faceted oaks, rotated rocks, per-kind POI buildings that match colliders).
+- Pointer lock on viewport click in Field; mouse deltas summed per frame into one `input` command.
+- HUD: view mode tag, RAIN tag, crosshair in first person.
+
+### Commands / keys
+
+V toggles first/third (`setView`), mouse look (pointer lock), Space jump or vault.
+
+### Tests (`tests/engine/m1.test.js`)
+
+T18 collision blocks walking into a tree - T19 step-up <= 0.4 m, blocked above - T20 vault start and
+finish beyond the obstacle - T21 setView first/third, refused outside Field - T22 look intent within pitch
+clamps - T23 weather deterministic for seed/tick - T24 heightAtWorld == lattice, player grounds on terrain.
