@@ -12,6 +12,130 @@
     return e;
   }
 
+  var GADGET_LABEL = { flare: 'Flare', stim: 'Stim', lure: 'Lure' };
+  var FSM_LABEL = { idle: 'unaware', patrol: 'wandering', investigate: 'searching', chase: 'HOSTILE', stunned: 'subdued', administering: 'antidote', stabilizing: 'stabilizing' };
+  var HALF_FOV = Math.PI / 2;
+
+  function wrap(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+
+  function bar(parent, cls) {
+    var b = el('div', 'hud-bar ' + (cls || ''), parent);
+    var f = el('div', 'hud-bar-fill', b);
+    return { el: b, set: function (frac) { f.style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; } };
+  }
+
+  function show(e, on) { e.style.display = on ? '' : 'none'; }
+
+  // Combat HUD: health, weapon/ammo, compass to the nearest host, HOLD E prompt, stabilize vitals.
+  function createCombat(rootEl) {
+    var hpBox = el('div', 'hud-hp', rootEl);
+    var hpLabel = el('div', 'hud-hp-label', hpBox);
+    var hpBar = bar(hpBox, 'hp');
+    var wBox = el('div', 'hud-weapon', rootEl);
+    var wSlots = el('div', 'hud-weapon-slots', wBox);
+    var wAmmo = el('div', 'hud-weapon-ammo', wBox);
+    var wReload = bar(wBox, 'reload');
+    var wGadget = el('div', 'hud-weapon-gadget', wBox);
+    var compass = el('div', 'hud-compass', rootEl);
+    var strip = el('div', 'hud-compass-strip', compass);
+    var cards = ['N', 'E', 'S', 'W'].map(function (n) { var c = el('div', 'hud-compass-card', strip); c.textContent = n; return c; });
+    var pip = el('div', 'hud-compass-pip', strip);
+    el('div', 'hud-compass-notch', strip);
+    var compassLabel = el('div', 'hud-compass-label', compass);
+    var prompt = el('div', 'hud-prompt', rootEl);
+    var promptText = el('div', 'hud-prompt-text', prompt);
+    var promptBar = bar(prompt, 'admin');
+    var stab = el('div', 'hud-stab', rootEl);
+    var stabTitle = el('div', 'hud-stab-title', stab);
+    var stabBar = bar(stab, 'stab');
+    var vitalsLabel = el('div', 'hud-stab-vitals', stab);
+    var vitalsBar = bar(stab, 'vitals');
+    var noise = el('div', 'hud-noise', rootEl);
+    var hurt = el('div', 'hud-hurt', rootEl);
+    var down = el('div', 'hud-down', rootEl);
+    down.innerHTML = '<div class="big">OVERWHELMED</div><div>Dragged back to the Haven. Patients in your care were lost.</div>';
+    var CARD_YAW = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
+    var lastSlots = '';
+
+    function update(c, field, crosshair) {
+      var on = !!c && field;
+      [hpBox, wBox, compass].forEach(function (e) { show(e, on); });
+      if (!c) { [prompt, stab, noise, down].forEach(function (e) { show(e, false); }); hurt.style.opacity = 0; return; }
+      hpLabel.textContent = 'HEALTH ' + Math.ceil(c.hp) + ' / ' + c.maxHp + (c.threats ? '   \u2022 swarm nearby: ' + c.threats : '');
+      hpBar.set(c.hp / c.maxHp);
+      hpBox.className = 'hud-hp' + (c.hp / c.maxHp < 0.3 ? ' low' : '');
+      var w = c.weapon;
+      var slots = ['tranq', 'baton', 'purge'].map(function (id, i) {
+        return '<span class="slot' + (id === w.id ? ' on' : '') + '">' + (i + 1) + ' ' + id.toUpperCase() + '</span>';
+      }).join('');
+      if (slots !== lastSlots) { wSlots.innerHTML = slots; lastSlots = slots; }
+      wAmmo.innerHTML = '<span class="wname">' + w.name + (c.aim ? ' <span class="tag act">AIM</span>' : '') + '</span>' +
+        (w.mag === null ? '<span class="mag">melee</span>' : '<span class="mag' + (w.mag === 0 ? ' empty' : '') + '">' + w.mag + '</span><span class="res"> / ' + w.reserve + '</span>');
+      show(wReload.el, w.reload !== null);
+      if (w.reload !== null) wReload.set(w.reload);
+      wGadget.innerHTML = '<b>Q</b> ' + GADGET_LABEL[c.gadget.id] + ' x' + c.gadget.count + ' <span class="dim">(G)</span> &middot; ' +
+        'Flare ' + c.items.flare + ' &middot; Stim ' + c.items.stim + ' &middot; <span class="vial">Antidote ' + c.items.antidote + '</span>';
+
+      // Compass strip spans +-90 degrees around the view direction; relYaw < 0 is to the right.
+      for (var i = 0; i < 4; i++) {
+        var rel = wrap(CARD_YAW[i] - c.yaw);
+        show(cards[i], Math.abs(rel) < HALF_FOV);
+        cards[i].style.left = (50 - rel / HALF_FOV * 50) + '%';
+      }
+      var t = c.compass;
+      show(pip, !!t);
+      if (t) {
+        var x = 50 - t.relYaw / HALF_FOV * 50;
+        var edge = x < 3 ? 'left' : (x > 97 ? 'right' : '');
+        pip.style.left = Math.max(3, Math.min(97, x)) + '%';
+        pip.className = 'hud-compass-pip ' + t.fsm + (edge ? ' edge-' + edge : '');
+        compassLabel.textContent = t.kind.toUpperCase() + ' \u00b7 ' + Math.round(t.dist) + ' m \u00b7 ' + (FSM_LABEL[t.fsm] || t.fsm);
+      } else {
+        compassLabel.textContent = 'no infected host nearby';
+      }
+
+      show(prompt, field && !!c.prompt);
+      if (c.prompt) {
+        promptText.textContent = c.prompt.text;
+        prompt.className = 'hud-prompt ' + c.prompt.kind;
+        show(promptBar.el, c.prompt.progress !== null);
+        if (c.prompt.progress !== null) promptBar.set(c.prompt.progress);
+      }
+      show(stab, field && !!c.stabilize);
+      if (c.stabilize) {
+        stabTitle.textContent = 'STABILIZING ' + Math.round(c.stabilize.progress * 100) + '%  \u00b7  protect the patient (' + Math.round(c.stabilize.dist) + ' m)';
+        stabBar.set(c.stabilize.progress);
+        vitalsLabel.textContent = 'Patient vitals ' + Math.round(c.stabilize.vitals * 100) + '%';
+        vitalsBar.set(c.stabilize.vitals);
+        vitalsBar.el.className = 'hud-bar vitals' + (c.stabilize.vitals < 0.35 ? ' low' : '');
+      }
+
+      var tg = c.target;
+      var cls = 'hud-crosshair';
+      if (c.aim) cls += ' aim';
+      if (tg && tg.inRange) cls += tg.kind === 'host' ? (tg.fsm === 'stunned' || tg.fsm === 'restored' ? ' friendly' : ' host') : ' swarm';
+      else if (tg) cls += ' far';
+      crosshair.className = cls;
+
+      show(noise, field && !!c.noise);
+      if (c.noise) {
+        var size = 40 + Math.min(1, c.noise.r / 50) * 220;
+        noise.style.width = noise.style.height = size + 'px';
+        noise.style.marginLeft = noise.style.marginTop = (-size / 2) + 'px';
+        noise.style.opacity = c.noise.fade * (c.noise.loud ? 0.9 : 0.5);
+        noise.className = 'hud-noise' + (c.noise.loud ? ' loud' : '');
+      }
+      hurt.style.opacity = c.hurt * 0.85;
+      show(down, c.overwhelmed || c.grace > 0);
+    }
+
+    return { update: update };
+  }
+
   function create(parent, rendererKind) {
     var rootEl = el('div', 'hud', parent);
     var banner = el('div', 'hud-banner', rootEl);
@@ -25,12 +149,15 @@
     var lockHint = el('div', 'hud-lockhint', rootEl);
     lockHint.textContent = 'Click to look around (Esc releases the mouse)';
     var help = el('div', 'hud-help', rootEl);
-    help.innerHTML = '<b>WASD</b> move &middot; <b>Mouse</b> look &middot; <b>Space</b> jump / vault &middot; <b>V</b> 1st/3rd person &middot; ' +
-      '<b>Shift</b> sprint &middot; <b>C</b> crouch &middot; <b>Q/E</b> turn &middot; ' +
+    help.innerHTML = '<b>WASD</b> move &middot; <b>Mouse</b> look &middot; <b>&larr;/&rarr;</b> turn &middot; <b>Space</b> jump / vault &middot; ' +
+      '<b>Shift</b> sprint &middot; <b>C</b> crouch &middot; <b>V</b> 1st/3rd person &middot; ' +
+      '<b>LMB</b> fire &middot; <b>RMB</b> aim &middot; <b>R</b> reload &middot; <b>1-3</b> weapon &middot; <b>Q</b> gadget &middot; <b>G</b> switch gadget &middot; ' +
+      '<b>hold E</b> administer antidote<br>' +
       '<b>Tab</b> next local player &middot; <b>L</b> pass leadership &middot; <b>M</b> Map &middot; <b>B</b> Defense (leader) &middot; ' +
       '<b>F</b> interact &middot; <b>P</b> mark POI';
     var lastRoster = '';
     var lastStatus = '';
+    var combat = createCombat(rootEl);
 
     // view = { pointerLocked, canLock } from app.js (view-side state, not engine state).
     function update(vm, view) {
@@ -43,6 +170,7 @@
       }
       var field = !!a && a.mode === 'field';
       crosshair.style.display = field && a.view !== 'third' ? 'block' : 'none';
+      combat.update(vm.combat, field, crosshair);
       lockHint.style.display = field && v.canLock && !v.pointerLocked ? 'block' : 'none';
       var statusHtml = (a ? '<span class="tag mode-' + a.mode + '">' + MODE_LABEL[a.mode] + '</span>' +
         (field ? ' <span class="tag view">' + (a.view === 'third' ? '3RD PERSON' : '1ST PERSON') + '</span>' : '') +
@@ -68,6 +196,8 @@
         '<div>Pause allowed: <b class="' + (vm.canPause ? 'yes' : 'no') + '">' + (vm.canPause ? 'yes' : 'no') + '</b>' +
         ' &middot; Fullscreen Defense: <b class="' + (vm.canFullscreenDefense ? 'yes' : 'no') + '">' + (vm.canFullscreenDefense ? 'yes' : 'no') + '</b></div>' +
         '<div>Chunks: ' + vm.chunks.loaded + ' (r=' + vm.chunks.radius + ', clusters=' + vm.chunks.clusters + ')</div>' +
+        (vm.combat ? '<div>Restored <b class="yes">' + vm.combat.stats.restored + '</b> &middot; lost <b class="no">' + vm.combat.stats.lost +
+          '</b> &middot; swarm killed ' + vm.combat.stats.swarmKilled + '</div>' : '') +
         '<div>Tick ' + vm.tick + ' &middot; renderer ' + rendererKind + '</div>';
     }
 

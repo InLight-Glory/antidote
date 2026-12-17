@@ -10,7 +10,7 @@
     wrap.className = 'title';
     wrap.innerHTML =
       '<div class="title-card">' +
-      '<h1>ANTIDOTE</h1><div class="sub">First-Person Restorer &middot; M1 walking sim</div>' +
+      '<h1>ANTIDOTE</h1><div class="sub">First-Person Restorer &middot; M2 restore loop</div>' +
       '<label>World seed <input id="t-seed" value="antidote" maxlength="64"></label>' +
       '<label>Local players (couch) <select id="t-local"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>' +
       '<label>Simulated LAN players <select id="t-remote"><option selected>0</option><option>1</option><option>2</option><option>3</option></select></label>' +

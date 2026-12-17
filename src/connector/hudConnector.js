@@ -8,8 +8,77 @@
     rate_limited: 'too many commands this tick',
     nothing_here: 'nothing in reach',
     wrong_mode: 'only in Field view',
-    no_target: 'no other player to pass to'
+    no_target: 'no other player to pass to',
+    full: 'magazine full',
+    no_ammo: 'no ammo left',
+    no_reload: 'nothing to reload',
+    reloading: 'already reloading',
+    no_gadget: 'none left',
+    full_hp: 'already at full health',
+    not_available: 'not available yet',
+    down: 'you are down'
   };
+
+  var WEAPON_NAMES = { tranq: 'Tranq pistol', baton: 'Baton', purge: 'Purge launcher' };
+  var KIND_NAMES = { drifter: 'Drifter', howler: 'Howler', brute: 'Brute', skitter: 'Skitter', guard: 'Guard' };
+  var CANCEL_TEXT = { released: 'released E', out_of_range: 'moved away', interrupted: 'interrupted' };
+  var FLASH_TICKS = 24;
+
+  function combatVm(state, ap) {
+    if (!ap || !state.combat || typeof ap.hp !== 'number') return null;
+    var B = A.dataApi.balance();
+    var c = B.combat;
+    var r = B.restore;
+    var w = ap.weapon;
+    var wc = c.weapons[w];
+    var gun = w !== 'baton';
+    var weapon = {
+      id: w, name: WEAPON_NAMES[w], slot: A.combat.weapons.WEAPONS.indexOf(w) + 1,
+      mag: gun ? ap.mag[w] : null, magSize: gun ? wc.mag : null, reserve: gun ? ap.ammo[wc.ammo] : null,
+      reload: ap.reloadTimer > 0 ? 1 - ap.reloadTimer / wc.reloadSec : null,
+      range: A.combat.weapons.weaponRange(ap)
+    };
+    var prompt = null;
+    if (ap.administering) {
+      prompt = { text: 'ADMINISTERING ANTIDOTE - keep holding E', progress: Math.min(1, ap.administering.t / r.administerSec), kind: 'busy' };
+    } else if (ap.mode === 'field') {
+      var near = A.combat.restore.administerTarget(state, ap);
+      if (near) {
+        prompt = ap.items.antidote_vial > 0
+          ? { text: 'HOLD E - administer antidote (' + ap.items.antidote_vial + ' left)', progress: null, kind: 'ready' }
+          : { text: 'No antidote - restock in the Haven', progress: null, kind: 'warn' };
+      }
+    }
+    var stab = null;
+    var hs = state.combat.hosts;
+    for (var i = 0; i < hs.length; i++) {
+      var h = hs[i];
+      if (h.fsm !== 'stabilizing') continue;
+      var d = Math.sqrt((h.x - ap.x) * (h.x - ap.x) + (h.z - ap.z) * (h.z - ap.z));
+      if (h.rescuerId !== ap.id && d > 40) continue;
+      if (!stab || h.rescuerId === ap.id) stab = { hostId: h.id, progress: Math.min(1, h.phaseTimer / r.stabilizeSec), vitals: h.hp / h.maxHp, dist: d };
+    }
+    var threats = 0;
+    var sw = state.combat.swarm;
+    for (var j = 0; j < sw.length; j++) {
+      if (Math.abs(sw[j].x - ap.x) < 30 && Math.abs(sw[j].z - ap.z) < 30) threats++;
+    }
+    var noiseAge = state.tick - ap.lastNoiseTick;
+    return {
+      hp: ap.hp, maxHp: ap.maxHp, overwhelmed: !!ap.overwhelmed, grace: ap.graceTimer,
+      weapon: weapon, aim: !!ap.aim, yaw: ap.yaw,
+      gadget: { id: ap.gadget, count: ap.items[ap.gadget] || 0 },
+      items: { flare: ap.items.flare, stim: ap.items.stim, antidote: ap.items.antidote_vial },
+      compass: A.combat.core.compassTarget(state, ap.id),
+      target: A.combat.weapons.traceAim(state, ap),
+      prompt: prompt,
+      stabilize: stab,
+      noise: ap.lastNoiseTick >= 0 && noiseAge < FLASH_TICKS ? { r: ap.lastNoiseR, loud: ap.lastNoiseR >= B.noise.loudAt, fade: 1 - noiseAge / FLASH_TICKS } : null,
+      hurt: ap.hurtTick >= 0 && state.tick - ap.hurtTick < FLASH_TICKS ? 1 - (state.tick - ap.hurtTick) / FLASH_TICKS : 0,
+      threats: threats,
+      stats: state.combat.stats
+    };
+  }
 
   function clockText(clock) {
     var tod = A.clock.timeOfDay(clock);
@@ -28,7 +97,7 @@
         id: p.id, name: p.name, slot: p.slot, color: p.color, glyph: p.glyph,
         leader: P.isLeader(state, p.id), local: P.isLocal(state, p), active: p.id === activeId,
         mode: p.mode, safe: p.safe, invulnerable: p.invulnerable, stance: p.stance, sprinting: p.sprinting,
-        x: p.x, z: p.z
+        x: p.x, z: p.z, hp: p.hp, maxHp: p.maxHp
       };
     });
     var ap = P.byId(state, activeId);
@@ -58,8 +127,41 @@
       canPause: M.canPause(state),
       canFullscreenDefense: ap ? M.canFullscreenDefense(state, ap.id) : false,
       chunks: { loaded: state.world.loaded.length, radius: state.world.stream.radius, clusters: state.world.stream.clusters },
-      marks: state.marks
+      marks: state.marks,
+      combat: combatVm(state, ap)
     };
+  }
+
+  function hostName(state, id) {
+    var h = state.combat ? A.combat.core.byId(state.combat.hosts, id) : null;
+    return h ? KIND_NAMES[h.kind] : 'Host';
+  }
+
+  // Combat toasts; player-specific ones only for this machine's players.
+  function formatCombat(e, state, session) {
+    var mine = e.playerId && session.isLocal(e.playerId);
+    switch (e.type) {
+      case 'host_stunned': return { text: KIND_NAMES[e.kind] + ' subdued - get close and HOLD E', kind: 'good' };
+      case 'host_hit': return mine ? { text: hostName(state, e.hostId) + ' resists: ' + e.darts + '/' + e.needed + ' darts', kind: 'warn' } : null;
+      case 'host_shoved': return mine ? { text: hostName(state, e.hostId) + ' shoved back', kind: 'info' } : null;
+      case 'host_woke': return { text: hostName(state, e.hostId) + ' woke up', kind: 'warn' };
+      case 'howler_scream': return { text: 'A Howler screams - the swarm is listening', kind: 'warn' };
+      case 'administer_start': return mine ? { text: 'Administering antidote... (loud!)', kind: 'info' } : null;
+      case 'administer_cancel': return mine ? { text: 'Antidote cancelled (' + (CANCEL_TEXT[e.reason] || e.reason) + ')', kind: 'warn' } : null;
+      case 'no_antidote': return mine ? { text: 'No antidote vials - restock in the Haven', kind: 'warn' } : null;
+      case 'stabilize_start': return { text: 'Stabilizing - protect the patient!', kind: 'warn' };
+      case 'swarm_wave': return { text: 'Swarm wave ' + (e.wave + 1) + ' incoming (' + e.count + ')', kind: 'warn' };
+      case 'host_restored': return { text: 'Patient restored!', kind: 'good' };
+      case 'greet': return { text: '"' + e.line + '"', kind: 'good' };
+      case 'host_lost': return { text: 'Patient lost (' + (e.reason === 'swarm' ? 'the swarm got through' : 'you were overwhelmed') + ')', kind: 'warn' };
+      case 'host_departed': return { text: 'A restored survivor heads for the Haven', kind: 'info' };
+      case 'overwhelmed': return { text: nameOf(state, e.playerId) + ' was OVERWHELMED - back at the Haven', kind: 'warn' };
+      case 'no_ammo': return mine ? { text: 'Out of ammo - restock in the Haven', kind: 'warn' } : null;
+      case 'resupplied': return mine ? { text: nameOf(state, e.playerId) + ' restocked at the Haven', kind: 'info' } : null;
+      case 'gadget_used': return mine ? { text: e.gadget === 'stim' ? 'Stim: +health' : 'Flare thrown - the swarm keeps away', kind: 'info' } : null;
+      case 'weapon_changed': return null;
+      default: return null;
+    }
   }
 
   function nameOf(state, id) {
@@ -89,7 +191,7 @@
         return session.isLocal(e.playerId) ? { text: nameOf(state, e.playerId) + ': ' + (e.view === 'third' ? 'third' : 'first') + ' person', kind: 'info' } : null;
       case 'hard_landing':
         return session.isLocal(e.playerId) ? { text: nameOf(state, e.playerId) + ': hard landing (' + e.height.toFixed(1) + ' m)', kind: 'warn' } : null;
-      default: return null;
+      default: return formatCombat(e, state, session);
     }
   }
 

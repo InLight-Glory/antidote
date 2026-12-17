@@ -13,7 +13,11 @@
     var hud = A.view.hud.create(ui, renderer.kind);
     var canLock = renderer.kind === 'three' && !!viewport.requestPointerLock;
     function locked() { return canLock && doc.pointerLockElement === viewport; }
-    var input = A.connector.input.create(root, session, hud.toast, { pointerLocked: locked });
+    // The click that grabs the pointer must not also fire; without pointer lock every click fires.
+    var input = A.connector.input.create(root, session, hud.toast, {
+      pointerLocked: locked,
+      canFire: function () { return locked() || !canLock; }
+    });
 
     function activeMode() {
       var snap = session.snapshot();

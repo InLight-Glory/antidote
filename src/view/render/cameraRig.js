@@ -6,6 +6,7 @@
   var A = root.ANTIDOTE = root.ANTIDOTE || {};
 
   var FOV = { first: 75, third: 70, map: 60, defense: 60 };
+  var AIM_ZOOM = 0.72;
   // Terrain vertices lie on a 12 m grid and spawns sit exactly on it; a vertex on the camera plane
   // (clip w == 0) rasterises as black garbage on SwiftShader, so the camera never sits on exact values.
   var NUDGE = 1e-3;
@@ -71,6 +72,11 @@
       } else {
         setKind('first');
         firstPerson(p);
+      }
+      var fov = FOV[kind] * (p.aim && (kind === 'first' || kind === 'third') ? AIM_ZOOM : 1);
+      if (Math.abs(camera.fov - fov) > 0.05) {
+        camera.fov += (fov - camera.fov) * Math.min(1, dt * 12);
+        camera.updateProjectionMatrix();
       }
       return kind;
     }

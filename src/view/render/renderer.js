@@ -182,7 +182,9 @@
       return out;
     }
 
-    var rig = A.view.cameraRig.create(camera, { ground: groundY, solidsNear: solidsNear });    var rain = A.view.weatherFx.create(T, scene);
+    var rig = A.view.cameraRig.create(camera, { ground: groundY, solidsNear: solidsNear });
+    var rain = A.view.weatherFx.create(T, scene);
+    var actors = A.view.actors.create(T, scene, camera, { ground: groundY });
 
     var R = A.dataApi.bal('world.havenRadius');
     var ringMat = new T.MeshBasicMaterial({ color: SAFE_COLOR, side: T.DoubleSide });
@@ -289,6 +291,7 @@
         chunks[key].visible = Math.sqrt(dx * dx + dz * dz) - half < far;
       }
       rain.update(dt, camera.position, w.intensity, kind === 'first' || kind === 'third');
+      actors.update(dt, { player: ap, cameraKind: kind });
       renderer.render(scene, camera);
       return { camera: kind };
     }
@@ -299,7 +302,10 @@
       camera.updateProjectionMatrix();
     }
 
-    return { kind: 'three', element: renderer.domElement, addChunk: addChunk, removeChunk: removeChunk, render: render, resize: resize };
+    return {
+      kind: 'three', element: renderer.domElement, addChunk: addChunk, removeChunk: removeChunk,
+      syncCombat: actors.sync, render: render, resize: resize
+    };
   }
 
   function createCanvas(container) {
@@ -308,6 +314,9 @@
     var ctx = canvas.getContext('2d');
     var views = {};
     var W = 1, H = 1;
+    var combat = null;
+    var flareR = A.dataApi.bal('combat.gadgets.flareRadius');
+    var HOST_DOT = { stunned: '#4fe3e3', administering: '#4fe3e3', stabilizing: '#4fe3e3', restored: '#e2b48c', lost: '#666', chase: '#d0405a' };
 
     function render(state, vm) {
       var a = vm.active ? A.session.players.byId(state, vm.active.id) : null;
@@ -330,6 +339,29 @@
       ctx.lineWidth = 3;
       ctx.strokeStyle = vm.active && vm.active.banner === 'SAFE' ? SAFE_COLOR : EXPOSED_COLOR;
       ctx.beginPath(); ctx.arc(sx(0), sz(0), R * scale, 0, 7); ctx.stroke();
+      if (combat) {
+        combat.gadgets.forEach(function (g) {
+          ctx.strokeStyle = 'rgba(255,122,64,0.6)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(sx(g.x), sz(g.z), flareR * scale, 0, 7); ctx.stroke();
+        });
+        combat.hosts.forEach(function (h) {
+          ctx.fillStyle = HOST_DOT[h.fsm] || '#b07acc';
+          ctx.beginPath(); ctx.arc(sx(h.x), sz(h.z), 0.5 * scale + 2, 0, 7); ctx.fill();
+          if (h.fsm === 'administering' || h.fsm === 'stabilizing') {
+            ctx.strokeStyle = h.fsm === 'administering' ? '#4fe3e3' : '#6fe3a0'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(sx(h.x), sz(h.z), 1.4 * scale, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * h.progress); ctx.stroke();
+          }
+        });
+        combat.swarm.forEach(function (u) {
+          ctx.fillStyle = u.kind === 'guard' ? '#5a2a14' : '#24160e';
+          ctx.fillRect(sx(u.x) - 3, sz(u.z) - 3, u.kind === 'guard' ? 8 : 6, u.kind === 'guard' ? 8 : 6);
+        });
+        ctx.lineWidth = 2;
+        combat.tracers.forEach(function (t) {
+          ctx.strokeStyle = t.kind === 'dart' ? '#7ff' : '#9f6';
+          ctx.beginPath(); ctx.moveTo(sx(t.x0), sz(t.z0)); ctx.lineTo(sx(t.x1), sz(t.z1)); ctx.stroke();
+        });
+      }
       vm.players.forEach(function (p) {
         var sp = A.session.players.byId(state, p.id);
         var yaw = sp ? sp.yaw : 0;
@@ -353,6 +385,7 @@
       element: canvas,
       addChunk: function (key, view) { views[key] = view; },
       removeChunk: function (key) { delete views[key]; },
+      syncCombat: function (v) { combat = v; },
       render: render,
       resize: function (w, h) { W = canvas.width = w; H = canvas.height = h; }
     };

@@ -4,15 +4,21 @@
   'use strict';
   var A = root.ANTIDOTE = root.ANTIDOTE || {};
 
-  var MOVE_KEYS = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, KeyQ: 1, KeyE: 1, ShiftLeft: 1, ShiftRight: 1, Space: 1 };
+  var MOVE_KEYS = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, ArrowLeft: 1, ArrowRight: 1, ShiftLeft: 1, ShiftRight: 1, Space: 1 };
+  var WEAPON_KEYS = { Digit1: 'tranq', Digit2: 'baton', Digit3: 'purge' };
+  var GADGET_CYCLE = ['flare', 'stim'];
   var LOOK_MAX = 4000;
 
   // opts.pointerLocked() -> true while mouse movement should turn the camera.
+  // opts.canFire() -> true when a left click should fire (locked, or no pointer lock available).
   function create(target, session, notify, opts) {
     var o = opts || {};
     var pointerLocked = o.pointerLocked || function () { return false; };
+    var canFire = o.canFire || pointerLocked;
     var down = {};
     var crouch = {};
+    var aim = false;
+    var holdE = false;
     var lastSent = {};
     var look = { dx: 0, dy: 0 };
 
@@ -20,10 +26,11 @@
       return {
         mx: (down.KeyD ? 1 : 0) - (down.KeyA ? 1 : 0),
         mz: (down.KeyW ? 1 : 0) - (down.KeyS ? 1 : 0),
-        turn: (down.KeyQ ? 1 : 0) - (down.KeyE ? 1 : 0),
+        turn: (down.ArrowLeft ? 1 : 0) - (down.ArrowRight ? 1 : 0),
         sprint: !!(down.ShiftLeft || down.ShiftRight),
         crouch: !!crouch[id],
-        jump: !!down.Space
+        jump: !!down.Space,
+        aim: aim
       };
     }
 
@@ -69,12 +76,24 @@
       return p ? p.mode : 'field';
     }
 
+    function setHoldE(id, hold) {
+      if (holdE === hold) return;
+      holdE = hold;
+      session.send(id, 'administer', { hold: hold });
+    }
+
     function action(code) {
       var id = session.activeId();
       if (!id) return false;
+      if (WEAPON_KEYS[code]) {
+        session.send(id, 'setWeapon', { weapon: WEAPON_KEYS[code] });
+        return true;
+      }
       switch (code) {
         case 'Tab': {
-          pushIntent(id, { mx: 0, mz: 0, turn: 0, sprint: false, crouch: !!crouch[id], jump: false }, 0, 0);
+          pushIntent(id, { mx: 0, mz: 0, turn: 0, sprint: false, crouch: !!crouch[id], jump: false, aim: false }, 0, 0);
+          setHoldE(id, false);
+          aim = false;
           look.dx = 0;
           look.dy = 0;
           var next = session.nextLocal();
@@ -109,6 +128,23 @@
           if (pp) session.send(id, 'markPoi', { x: pp.x, z: pp.z });
           return true;
         }
+        case 'KeyR':
+          session.send(id, 'reload', {});
+          return true;
+        case 'KeyQ':
+          session.send(id, 'useGadget', {});
+          return true;
+        case 'KeyG': {
+          var gp = playerOf(id);
+          var cur = gp ? GADGET_CYCLE.indexOf(gp.gadget) : -1;
+          var g = GADGET_CYCLE[(cur + 1) % GADGET_CYCLE.length];
+          session.send(id, 'setGadget', { gadget: g });
+          notify('Gadget: ' + g, 'info');
+          return true;
+        }
+        case 'Fire':
+          session.send(id, 'fire', {});
+          return true;
         default:
           return false;
       }
@@ -122,11 +158,22 @@
         e.preventDefault();
         return;
       }
+      if (e.code === 'KeyE') {
+        var id = session.activeId();
+        if (id) setHoldE(id, true);
+        e.preventDefault();
+        return;
+      }
       if (e.repeat) { if (e.code === 'Tab') e.preventDefault(); return; }
       if (action(e.code)) e.preventDefault();
     }
 
     function onKeyUp(e) {
+      if (e.code === 'KeyE') {
+        var id = session.activeId();
+        if (id) setHoldE(id, false);
+        return;
+      }
       if (!MOVE_KEYS[e.code]) return;
       down[e.code] = false;
       sync();
@@ -138,25 +185,47 @@
       look.dy += e.movementY || 0;
     }
 
+    // LMB fires (only while the mouse is captured, so the capturing click does not shoot); RMB aims.
+    function onMouseDown(e) {
+      if (e.button === 0 && canFire()) action('Fire');
+      else if (e.button === 2 && !aim) { aim = true; sync(); }
+    }
+
+    function onMouseUp(e) {
+      if (e.button === 2 && aim) { aim = false; sync(); }
+    }
+
+    function onContextMenu(e) { e.preventDefault(); }
+
     function onBlur() {
       down = {};
+      aim = false;
       look.dx = 0;
       look.dy = 0;
+      var id = session.activeId();
+      if (id) setHoldE(id, false);
       sync();
     }
 
     target.addEventListener('keydown', onKeyDown);
     target.addEventListener('keyup', onKeyUp);
     target.addEventListener('mousemove', onMouseMove);
+    target.addEventListener('mousedown', onMouseDown);
+    target.addEventListener('mouseup', onMouseUp);
+    target.addEventListener('contextmenu', onContextMenu);
     target.addEventListener('blur', onBlur);
 
     return {
       action: action,
       flush: flush,
+      holdingE: function () { return holdE; },
       dispose: function () {
         target.removeEventListener('keydown', onKeyDown);
         target.removeEventListener('keyup', onKeyUp);
         target.removeEventListener('mousemove', onMouseMove);
+        target.removeEventListener('mousedown', onMouseDown);
+        target.removeEventListener('mouseup', onMouseUp);
+        target.removeEventListener('contextmenu', onContextMenu);
         target.removeEventListener('blur', onBlur);
       }
     };

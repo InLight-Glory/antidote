@@ -22,7 +22,39 @@
       renderer.addChunk(key, view, { worldSeed: state.worldSeed, solids: A.world.collision.solidsForSpec(view, state.worldSeed) });
     }
 
+    // Combat entities as plain draw records (no engine objects reach the renderer).
+    function combatView(state) {
+      var cs = state.combat;
+      if (!cs) return null;
+      var R = A.dataApi.balance().restore;
+      var admin = {};
+      var ps = A.session.players.list(state);
+      for (var i = 0; i < ps.length; i++) {
+        if (ps[i].administering) admin[ps[i].administering.hostId] = ps[i].administering.t / R.administerSec;
+      }
+      return {
+        hosts: cs.hosts.map(function (h) {
+          return {
+            id: h.id, kind: h.kind, x: h.x, y: h.y, z: h.z, yaw: h.yaw, fsm: h.fsm,
+            progress: h.fsm === 'stabilizing' ? Math.min(1, h.phaseTimer / R.stabilizeSec) : (admin[h.id] || 0),
+            vitals: h.hp / h.maxHp, darts: h.stunDarts / h.stunNeeded,
+            fade: h.fsm === 'lost' ? Math.min(1, h.phaseTimer / R.lostLingerSec) : 0
+          };
+        }),
+        swarm: cs.swarm.map(function (u) {
+          return { id: u.id, kind: u.kind, x: u.x, y: u.y, z: u.z, yaw: u.yaw, fsm: u.fsm, hp: u.hp / u.maxHp };
+        }),
+        gadgets: cs.gadgets.map(function (g) {
+          return { id: g.id, kind: g.kind, x: g.x, y: g.y, z: g.z, left: (g.untilTick - state.tick) / state.hz };
+        }),
+        tracers: cs.projectiles.map(function (p) {
+          return { kind: p.kind, hit: p.hit, x0: p.x0, y0: p.y0, z0: p.z0, x1: p.x1, y1: p.y1, z1: p.z1 };
+        })
+      };
+    }
+
     function sync(state) {
+      if (renderer.syncCombat) renderer.syncCombat(combatView(state));
       var C = A.world.chunks;
       var o = C.genOpts(state);
       var sig = state.worldSeed + '|' + o.difficulty + '|' + o.playerCount;
@@ -54,7 +86,7 @@
       }
     }
 
-    return { sync: sync, count: function () { return Object.keys(shown).length; } };
+    return { sync: sync, combatView: combatView, count: function () { return Object.keys(shown).length; } };
   }
 
   A.connector = A.connector || {};
