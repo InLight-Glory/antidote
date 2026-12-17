@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "note": "Load order for classic <script> tags. index.html must list every group in 'order', in sequence (test T15). Node tools load data+engine+net only.",
+  "order": ["data", "engine", "net", "connector", "view", "boot"],
+  "data": [
+    "data/balance.json.js",
+    "data/items.json.js",
+    "data/perks.json.js",
+    "data/_hash.json.js"
+  ],
+  "engine": [
+    "src/engine/core/rng.js",
+    "src/engine/core/events.js",
+    "src/engine/core/ids.js",
+    "src/engine/core/data.js",
+    "src/engine/core/clock.js",
+    "src/engine/core/commands.js",
+    "src/engine/session/players.js",
+    "src/engine/session/permissions.js",
+    "src/engine/session/commandset.js",
+    "src/engine/world/chunks.js",
+    "src/engine/core/host.js"
+  ],
+  "net": [
+    "src/net/LocalTransport.js"
+  ],
+  "connector": [
+    "src/connector/dataConnector.js",
+    "src/connector/sessionConnector.js",
+    "src/connector/input.js",
+    "src/connector/worldConnector.js",
+    "src/connector/hudConnector.js"
+  ],
+  "view": [
+    "src/view/render/renderer.js",
+    "src/view/ui/hud.js",
+    "src/view/ui/title.js"
+  ],
+  "boot": [
+    "src/connector/app.js"
+  ]
+}

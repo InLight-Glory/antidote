@@ -1,0 +1,204 @@
+/* ANTIDOTE engine: player slots, leadership, topology, movement. */
+(function (root) {
+  'use strict';
+  var A = root.ANTIDOTE = root.ANTIDOTE || {};
+
+  function createState(hostClientId) {
+    var max = A.dataApi.bal('session.maxPlayers');
+    var slots = [];
+    for (var i = 0; i < max; i++) slots.push(null);
+    return { slots: slots, leaderSlot: -1, hostClientId: hostClientId || 'local' };
+  }
+
+  function list(state) {
+    var out = [];
+    var slots = state.players.slots;
+    for (var i = 0; i < slots.length; i++) if (slots[i]) out.push(slots[i]);
+    return out;
+  }
+
+  function byId(state, id) {
+    var slots = state.players.slots;
+    for (var i = 0; i < slots.length; i++) if (slots[i] && slots[i].id === id) return slots[i];
+    return null;
+  }
+
+  function bySlot(state, slot) { return state.players.slots[slot] || null; }
+
+  function leader(state) { return bySlot(state, state.players.leaderSlot); }
+
+  function isLeader(state, id) {
+    var l = leader(state);
+    return !!l && l.id === id;
+  }
+
+  function isLocal(state, p) { return p.clientId === state.players.hostClientId; }
+
+  function sanitizeName(name, slot) {
+    var s = String(name == null ? '' : name).replace(/[^\w \-.]/g, '').trim().slice(0, 16);
+    return s || ('P' + (slot + 1));
+  }
+
+  function spawnPosition(slot) {
+    var r = A.dataApi.bal('session.spawnRadius');
+    var ang = slot * Math.PI / 2;
+    return { x: Math.round(Math.cos(ang) * r * 1000) / 1000, z: Math.round(Math.sin(ang) * r * 1000) / 1000 };
+  }
+
+  // Next occupied slot after `from`, wrapping; -1 when none other than `from`.
+  function nextOccupied(state, from) {
+    var slots = state.players.slots;
+    for (var k = 1; k <= slots.length; k++) {
+      var s = (from + k) % slots.length;
+      if (slots[s] && s !== from) return s;
+    }
+    return -1;
+  }
+
+  function add(state, opts) {
+    var o = opts || {};
+    var slots = state.players.slots;
+    var slot = -1;
+    if (o.slot != null) {
+      if (!(o.slot >= 0 && o.slot < slots.length)) return { ok: false, reason: 'bad_slot' };
+      if (slots[o.slot]) return { ok: false, reason: 'slot_taken' };
+      slot = o.slot;
+    } else {
+      for (var i = 0; i < slots.length; i++) if (!slots[i]) { slot = i; break; }
+      if (slot < 0) return { ok: false, reason: 'full' };
+    }
+    var colors = A.dataApi.bal('session.colors');
+    var glyphs = A.dataApi.bal('session.glyphs');
+    var pos = spawnPosition(slot);
+    var p = {
+      id: A.ids.nextId(state, 'pl'),
+      slot: slot,
+      name: sanitizeName(o.name, slot),
+      color: colors[slot % colors.length],
+      glyph: glyphs[slot % glyphs.length],
+      clientId: o.clientId || state.players.hostClientId,
+      x: pos.x,
+      z: pos.z,
+      yaw: 0,
+      mode: 'field',
+      stance: 'stand',
+      sprinting: false,
+      intent: { mx: 0, mz: 0, turn: 0, sprint: false, crouch: false },
+      safe: true,
+      invulnerable: false
+    };
+    slots[slot] = p;
+    var events = [{ type: 'player_joined', playerId: p.id, slot: slot }];
+    if (state.players.leaderSlot < 0 || !slots[state.players.leaderSlot]) {
+      state.players.leaderSlot = slot;
+      events.push({ type: 'leader_changed', from: null, to: p.id, slot: slot, reason: 'first' });
+    }
+    return { ok: true, player: p, events: events };
+  }
+
+  function setLeaderSlot(state, slot, reason) {
+    var prev = leader(state);
+    state.players.leaderSlot = slot;
+    var next = leader(state);
+    var events = [{ type: 'leader_changed', from: prev ? prev.id : null, to: next ? next.id : null, slot: slot, reason: reason }];
+    if (prev && prev !== next && prev.mode === 'defense') {
+      prev.mode = 'field';
+      events.push({ type: 'mode_forced', playerId: prev.id, mode: 'field', reason: 'lost_leadership' });
+    }
+    return events;
+  }
+
+  function remove(state, id) {
+    var p = byId(state, id);
+    if (!p) return { ok: false, reason: 'no_player' };
+    var wasLeader = isLeader(state, id);
+    var events = [{ type: 'player_left', playerId: id, slot: p.slot }];
+    if (wasLeader) {
+      var nxt = nextOccupied(state, p.slot);
+      events = events.concat(setLeaderSlot(state, nxt, 'succession'));
+    }
+    state.players.slots[p.slot] = null;
+    delete state.cmd.lastSeq[id];
+    return { ok: true, events: events };
+  }
+
+  function passLeadership(state, fromId, toSlot) {
+    if (!isLeader(state, fromId)) return { ok: false, reason: 'not_leader' };
+    var from = byId(state, fromId);
+    var target = toSlot == null ? nextOccupied(state, from.slot) : toSlot;
+    if (target < 0) return { ok: false, reason: 'no_target' };
+    if (!bySlot(state, target)) return { ok: false, reason: 'bad_slot' };
+    if (target === from.slot) return { ok: false, reason: 'already_leader' };
+    return { ok: true, events: setLeaderSlot(state, target, 'passed') };
+  }
+
+  // solo: one machine, <=1 player. couch: one machine, 2+ players.
+  // lan: 2+ machines with one player each. mixed: 2+ machines, one of them couch.
+  function topology(state) {
+    var ps = list(state);
+    var perClient = {};
+    var clients = [];
+    for (var i = 0; i < ps.length; i++) {
+      var c = ps[i].clientId;
+      if (!perClient[c]) { perClient[c] = 0; clients.push(c); }
+      perClient[c]++;
+    }
+    var hasRemote = false;
+    for (var j = 0; j < clients.length; j++) if (clients[j] !== state.players.hostClientId) hasRemote = true;
+    if (!hasRemote && clients.length <= 1) return ps.length <= 1 ? 'solo' : 'couch';
+    for (var k = 0; k < clients.length; k++) if (perClient[clients[k]] > 1) return 'mixed';
+    return 'lan';
+  }
+
+  function clampUnit(v) { return v > 1 ? 1 : (v < -1 ? -1 : v); }
+
+  // Field mode only: Map/Defense leave the avatar standing where it is.
+  function stepMovement(state, dt) {
+    var mv = A.dataApi.balance().movement;
+    var limit = A.dataApi.bal('world.limit');
+    var ps = list(state);
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i];
+      var it = p.intent;
+      if (p.mode !== 'field') {
+        p.sprinting = false;
+        continue;
+      }
+      p.yaw += clampUnit(it.turn) * mv.turnRate * dt;
+      if (p.yaw > Math.PI) p.yaw -= 2 * Math.PI;
+      if (p.yaw < -Math.PI) p.yaw += 2 * Math.PI;
+      p.stance = it.crouch ? 'crouch' : 'stand';
+      var mx = clampUnit(it.mx);
+      var mz = clampUnit(it.mz);
+      var len = Math.sqrt(mx * mx + mz * mz);
+      p.sprinting = !!it.sprint && !it.crouch && len > 0 && mz > 0;
+      if (len === 0) continue;
+      var speed = it.crouch ? mv.crouch : (p.sprinting ? mv.sprint : mv.walk);
+      mx /= len; mz /= len;
+      // yaw 0 faces -Z; forward = (-sin, -cos), right = (cos, -sin)
+      var s = Math.sin(p.yaw);
+      var c = Math.cos(p.yaw);
+      var vx = (mz * -s + mx * c) * speed;
+      var vz = (mz * -c + mx * -s) * speed;
+      p.x = Math.max(-limit, Math.min(limit, p.x + vx * dt));
+      p.z = Math.max(-limit, Math.min(limit, p.z + vz * dt));
+    }
+  }
+
+  A.session = A.session || {};
+  A.session.players = {
+    createState: createState,
+    list: list,
+    byId: byId,
+    bySlot: bySlot,
+    leader: leader,
+    isLeader: isLeader,
+    isLocal: isLocal,
+    add: add,
+    remove: remove,
+    passLeadership: passLeadership,
+    topology: topology,
+    spawnPosition: spawnPosition,
+    stepMovement: stepMovement
+  };
+})(globalThis);

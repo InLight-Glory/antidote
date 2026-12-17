@@ -1,0 +1,59 @@
+{
+  "world": {
+    "chunkSize": 48,
+    "havenRadius": 18,
+    "limit": 4096,
+    "gen": {
+      "version": 1,
+      "heightLattice": 4,
+      "heightAmp": 3,
+      "treesMin": 6,
+      "treesMax": 16,
+      "rocksMin": 2,
+      "rocksMax": 5,
+      "lootMax": 2,
+      "poiChance": 0.15,
+      "havenClearance": 2,
+      "nestClearance": 12,
+      "nestHardCap": 8,
+      "zoneSizeChunks": 3
+    }
+  },
+  "streaming": {
+    "loadRadius": 2,
+    "unloadRadius": 3,
+    "clusterShrinkAt": 3,
+    "shrunkLoadRadius": 1,
+    "shrunkUnloadRadius": 2,
+    "clusterLinkChunks": 4,
+    "maxActiveChunks": 80
+  },
+  "clock": {
+    "dayLengthSec": 720,
+    "dawnFrac": 0.25,
+    "duskFrac": 0.75,
+    "startFrac": 0.3
+  },
+  "session": {
+    "maxPlayers": 4,
+    "cmdsPerTickPerPlayer": 8,
+    "maxPendingPerPlayer": 64,
+    "hz": 60,
+    "spawnRadius": 3,
+    "colors": ["#f2c94c", "#56a8f5", "#eb5757", "#6fcf97"],
+    "glyphs": ["\u25c6", "\u25b2", "\u25cf", "\u25a0"]
+  },
+  "movement": {
+    "walk": 4,
+    "sprint": 6.5,
+    "crouch": 2,
+    "turnRate": 2.6
+  },
+  "difficulty": {
+    "nestCapBase": 3,
+    "nestCapPerLevel": 1,
+    "playerScale": 0.35,
+    "default": "standard",
+    "levels": { "casual": 0, "standard": 1, "hard": 2 }
+  }
+}

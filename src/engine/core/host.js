@@ -1,0 +1,143 @@
+/* ANTIDOTE engine: session host. One simulation, fixed 60 Hz, commands in, JSON state out.
+   The same file will run headless in Node as the LAN server (M10). */
+(function (root) {
+  'use strict';
+  var A = root.ANTIDOTE = root.ANTIDOTE || {};
+
+  var MAX_CATCHUP_TICKS = 5;
+  var EVENT_LOG_MAX = 1000;
+
+  function createInitialState(seedText, o) {
+    var D = A.dataApi;
+    var hz = D.bal('session.hz');
+    return {
+      v: 1,
+      seedText: String(seedText == null ? '' : seedText),
+      worldSeed: A.rng.seedFromText(seedText),
+      genVersion: D.bal('world.gen.version'),
+      tick: 0,
+      hz: hz,
+      difficulty: o.difficulty || D.bal('difficulty.default'),
+      clock: A.clock.create({ hz: hz }),
+      players: A.session.players.createState(o.hostClientId || 'local'),
+      cmd: A.commands.createState(),
+      world: A.world.chunks.createWorldState(),
+      marks: {},
+      ids: {}
+    };
+  }
+
+  function createHost(seedText, options) {
+    var o = options || {};
+    var state = o.fromState ? JSON.parse(JSON.stringify(o.fromState)) : createInitialState(seedText, o);
+    var bus = A.events.createEventBus();
+    var log = [];
+    var accumulator = 0;
+    var dt = 1 / state.hz;
+
+    function emitAll(events) {
+      for (var i = 0; i < events.length; i++) {
+        var e = events[i];
+        e.tick = state.tick;
+        log.push(e);
+        if (log.length > EVENT_LOG_MAX) log.shift();
+        bus.emit(e.type, e);
+      }
+      return events;
+    }
+
+    function rejected(cmd, reason) {
+      return { type: 'cmd_rejected', playerId: cmd && cmd.playerId, seq: cmd && cmd.seq, cmdType: cmd && cmd.type, reason: reason };
+    }
+
+    function addPlayer(opts) {
+      var res = A.session.players.add(state, opts);
+      if (!res.ok) return { ok: false, reason: res.reason };
+      var events = res.events.concat(A.session.permissions.refreshPlayer(state, res.player));
+      events = events.concat(A.world.chunks.stepStreaming(state));
+      emitAll(events);
+      return { ok: true, playerId: res.player.id, slot: res.player.slot };
+    }
+
+    function removePlayer(id) {
+      var res = A.session.players.remove(state, id);
+      if (!res.ok) return res;
+      emitAll(res.events.concat(A.world.chunks.stepStreaming(state)));
+      return { ok: true };
+    }
+
+    function submit(cmd) {
+      var res = A.commands.submit(state, cmd);
+      if (!res.ok) emitAll([rejected(cmd, res.reason)]);
+      return res;
+    }
+
+    function applyCommands(cmds) {
+      var out = [];
+      for (var i = 0; i < cmds.length; i++) out.push(submit(cmds[i]));
+      return out;
+    }
+
+    function tick() {
+      state.tick++;
+      var events = [];
+      var results = A.commands.drain(state);
+      for (var i = 0; i < results.length; i++) {
+        var r = results[i];
+        events = events.concat(r.ok ? r.events : [rejected(r.cmd, r.reason)]);
+      }
+      A.session.players.stepMovement(state, dt);
+      events = events.concat(A.session.permissions.refreshAll(state));
+      events = events.concat(A.clock.stepTicks(state.clock, 1));
+      events = events.concat(A.world.chunks.stepStreaming(state));
+      emitAll(events);
+      bus.emit('tick', { tick: state.tick });
+      return { tick: state.tick, events: events };
+    }
+
+    // Fixed-step driver: step() = one tick; step(dtSec) accumulates real time.
+    function step(dtSec) {
+      if (dtSec === undefined) { tick(); return 1; }
+      accumulator = Math.min(accumulator + Math.max(0, dtSec), MAX_CATCHUP_TICKS * dt);
+      var n = 0;
+      while (accumulator >= dt - 1e-9) {
+        tick();
+        accumulator -= dt;
+        n++;
+      }
+      return n;
+    }
+
+    function status(playerId) {
+      var P = A.session.players;
+      var M = A.session.permissions;
+      var p = P.byId(state, playerId);
+      if (!p) return null;
+      return {
+        safety: M.safety(state, p),
+        isLeader: P.isLeader(state, playerId),
+        topology: P.topology(state),
+        canPause: M.canPause(state),
+        canFullscreenDefense: M.canFullscreenDefense(state, playerId)
+      };
+    }
+
+    return {
+      addPlayer: addPlayer,
+      removePlayer: removePlayer,
+      submit: submit,
+      applyCommands: applyCommands,
+      tick: tick,
+      step: step,
+      status: status,
+      getState: function () { return JSON.parse(JSON.stringify(state)); },
+      peekState: function () { return state; },
+      getChunk: function (key) { return A.world.chunks.chunkView(state, key); },
+      hash: function () { return A.rng.hashSeed(JSON.stringify(state)); },
+      on: bus.on,
+      drainEvents: function () { var out = log; log = []; return out; }
+    };
+  }
+
+  A.host = { createHost: createHost, createInitialState: createInitialState };
+})(globalThis);

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "items": {
+    "scrap": { "name": "Scrap", "kind": "resource", "stack": 99 },
+    "wood": { "name": "Wood", "kind": "resource", "stack": 99 },
+    "metal": { "name": "Metal", "kind": "resource", "stack": 99 },
+    "components": { "name": "Components", "kind": "resource", "stack": 50 },
+    "food": { "name": "Food", "kind": "resource", "stack": 20 },
+    "water": { "name": "Water", "kind": "resource", "stack": 20 },
+    "tranq_dart": { "name": "Tranq Dart", "kind": "ammo", "stack": 30, "behavior": "subdue_host" },
+    "purge_canister": { "name": "Purge Canister", "kind": "ammo", "stack": 10, "behavior": "damage_swarm" },
+    "antidote_vial": { "name": "Antidote Vial", "kind": "consumable", "stack": 5, "behavior": "cure_host" },
+    "stim": { "name": "Stim", "kind": "consumable", "stack": 5, "behavior": "heal" },
+    "flare": { "name": "Flare", "kind": "gadget", "stack": 5, "behavior": "repel" },
+    "lure": { "name": "Lure", "kind": "gadget", "stack": 3, "behavior": "lure_one" }
+  },
+  "lootTables": {
+    "common": [
+      { "item": "scrap", "weight": 6, "min": 1, "max": 4 },
+      { "item": "wood", "weight": 4, "min": 1, "max": 3 },
+      { "item": "food", "weight": 2, "min": 1, "max": 1 },
+      { "item": "water", "weight": 2, "min": 1, "max": 1 },
+      { "item": "tranq_dart", "weight": 3, "min": 2, "max": 6 }
+    ],
+    "rare": [
+      { "item": "components", "weight": 4, "min": 1, "max": 2 },
+      { "item": "antidote_vial", "weight": 3, "min": 1, "max": 1 },
+      { "item": "stim", "weight": 2, "min": 1, "max": 1 },
+      { "item": "flare", "weight": 2, "min": 1, "max": 2 },
+      { "item": "lure", "weight": 1, "min": 1, "max": 1 }
+    ]
+  }
+}
