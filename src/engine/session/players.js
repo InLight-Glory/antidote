@@ -160,7 +160,7 @@
   function clampUnit(v) { return v > 1 ? 1 : (v < -1 ? -1 : v); }
 
   function emptyIntent(crouch) {
-    return { mx: 0, mz: 0, turn: 0, sprint: false, crouch: !!crouch, jump: false, vault: false, lookDx: 0, lookDy: 0 };
+    return { mx: 0, mz: 0, turn: 0, sprint: false, crouch: !!crouch, jump: false, vault: false, jumpTap: false, vaultTap: false, lookDx: 0, lookDy: 0 };
   }
 
   function wrapAngle(a) {
@@ -223,9 +223,11 @@
     for (var i = 0; i < ps.length; i++) {
       var p = ps[i];
       var it = p.intent;
-      var want = !!(it.jump || it.vault);
-      var edge = want && !p.jumpHeld;
-      p.jumpHeld = want;
+      var wantJump = !!(it.jump || it.jumpTap);
+      var edge = (wantJump || it.vault || it.vaultTap) && !p.jumpHeld;
+      p.jumpHeld = !!(it.jump || it.vault);
+      it.jumpTap = false;
+      it.vaultTap = false;
       if (p.mode !== 'field') {
         p.sprinting = false;
         it.lookDx = 0;
@@ -258,7 +260,7 @@
           stepVault(p, dt);
           continue;
         }
-        if (it.jump) {
+        if (wantJump) {
           p.vy = mv.jumpSpeed;
           p.grounded = false;
         }

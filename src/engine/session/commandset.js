@@ -18,8 +18,9 @@
 
   function clampLook(v) { return Math.max(-LOOK_MAX, Math.min(LOOK_MAX, v)); }
 
-  // Held state (move, sprint, crouch, jump, vault) replaces the intent; look deltas accumulate
-  // until the next tick consumes them.
+  // Held state (move, sprint, crouch, jump, vault) replaces the intent. Look deltas and jump/vault
+  // presses accumulate until the next tick consumes them, so a press and release that land in the
+  // same tick still count.
   register({
     type: 'input',
     leaderOnly: false,
@@ -42,6 +43,7 @@
       pl.intent = {
         mx: p.mx || 0, mz: p.mz || 0, turn: p.turn || 0, sprint: !!p.sprint, crouch: !!p.crouch,
         jump: !!p.jump, vault: !!p.vault,
+        jumpTap: !!prev.jumpTap || !!p.jump, vaultTap: !!prev.vaultTap || !!p.vault,
         lookDx: clampLook((prev.lookDx || 0) + (p.lookDx || 0)),
         lookDy: clampLook((prev.lookDy || 0) + (p.lookDy || 0))
       };

@@ -200,6 +200,19 @@ test('T20 vault starts and completes beyond a vaultable obstacle', () => {
   h.step();
   p = player(h, id);
   assert.ok(p.grounded && !p.vaulting && p.vy === 0, 'vault with nothing ahead does nothing');
+
+  // A press and release that both land before one tick still jumps, exactly once.
+  send(id, 'input', {});
+  run(h, 2);
+  send(id, 'input', { jump: true });
+  send(id, 'input', {});
+  h.step();
+  p = player(h, id);
+  assert.ok(p.vy > 0 && !p.grounded, 'tap within one tick jumps');
+  run(h, 90);
+  assert.ok(player(h, id).grounded, 'landed after the tap jump');
+  run(h, 5);
+  assert.ok(player(h, id).grounded && player(h, id).vy === 0, 'tap does not repeat');
 });
 
 test('T21 setView first/third, refused outside Field', () => {
