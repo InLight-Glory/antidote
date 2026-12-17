@@ -1,6 +1,6 @@
 # ANTIDOTE - Iceberg (architecture L1-L4)
 
-Project: **antidote2**. Status: **S2 / M2 BUILT** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
+Project: **antidote2**. Status: **S2 / M2 BUILT**; **S3 / M3 in progress** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
 Rules: `docs/STANDARDS.md`. Stages: `docs/STAGES.md`. Design summary: `docs/ANTIDOTE_OVERHAUL_SUMMARY.md`.
 
 ---
@@ -431,3 +431,116 @@ restock. All 34 tests (T01-T34) pass.
   inside the Haven.
 - Old `index.php` root files are not retired yet.
 
+## L4 - M3 planned (Outpost & escort)
+
+Goal: turn restored hosts into survivors at an HQ outpost. Escort them home, run an
+**appeal** so they choose to stay, unlock a **perk**, use a **6x4 grid backpack** +
+**outpost stash**, **craft** basic ammo/gadgets at the Workshop, and **save/load**
+the JSON session (connector persists; engine stays pure).
+
+Zone capture / multi-outpost network / TD walls stay M4–M5. M3 has **one HQ** at the
+Haven (always established when a session starts).
+
+### State additions
+
+```
+state.base = {
+  hq: { x:0, z:0, radius, tier:1, modules: {stash:true, workshop:true, infirmary:true} },
+  stash: { grid: [cell|null x W*H], w:8, h:6 },   // larger than backpack
+  survivors: [survivor],
+  stockpile: { scrap, wood, metal, components, food, water }  // quick resource counts
+}
+survivor = { id, name, kindWas, trait, role, morale, loyalty, perkId|null,
+             x,z,y, yaw, fsm: escorting|appealing|idle|working,
+             escortPlayerId|null, appealProgress, joinedTick }
+player += {
+  inv: { w:6, h:4, grid: [cell|null x 24], quick: [itemId|null x 5] },
+  nearStash: bool, nearWorkshop: bool
+}
+cell = { itemId, qty } | null
+state.meta = { saveVersion: 1 }  // for fromState migration notes
+```
+
+Host `restored` transitions: on restore, host becomes escorting survivor-candidate
+(still in combat.hosts OR moved to base.pendingEscorts). Arriving within HQ radius
+starts `appealing`. Appeal succeeds → `base.survivors` + perk; fails → leaves map.
+
+### Modules (new)
+
+| File | Role |
+|------|------|
+| `src/engine/base/outpost.js` | HQ create, inRadius, module flags, heal/resupply hooks |
+| `src/engine/base/inventory.js` | grid pack/unpack, stack merge, transfer player↔stash, validate |
+| `src/engine/base/craft.js` | recipes from data; craft if workshop + ingredients |
+| `src/engine/base/appeal.js` | appeal formula (compassion stats, howler/brute mods, morale) |
+| `src/engine/base/survivors.js` | escort follow to HQ, idle at base, perk list apply |
+| `src/engine/base/base.js` | tick glue; export API on ANTIDOTE.base |
+| `data/recipes.json` (+ mirror) | craft recipes |
+| `data/perks.json` | already exists — wire real perk effects lightly |
+
+### Commands (not leaderOnly unless noted)
+
+- `invMove` {from, to, indexFrom, indexTo} — backpack slots / quick / stash when in range
+- `craft` {recipeId} — requires nearWorkshop + ingredients
+- `appealChoice` optional UI confirm — or auto-resolve when progress hits 1
+- `openPanel` is view-only; engine only cares about transfers/craft
+- Save/load: **connector** calls `host.getState()` / `createHost({fromState})`; View writes
+  `localStorage` key `antidote2.m3.save` (never in engine)
+
+### Appeal formula (deterministic)
+
+```
+score = 0.55
+  + 0.15 if player restored this host (always)
+  + 0.10 if hostsHealedThisSession >= 2
+  + 0.10 if stim used during stabilize (track flag)
+  - 0.15 if howler / -0.05 brute difficulty
+  + perk noise from host id hash in [0, 0.1)
+stay = score >= 0.5
+```
+
+Duration ~4 s standing in HQ radius with player nearby; progress ticks up.
+
+### Crafting (minimal recipes)
+
+- `craft_tranq_pack`: 2 scrap + 1 components → 6 tranq_dart
+- `craft_flare`: 1 scrap + 1 wood → 1 flare
+- `craft_stim`: 1 food + 1 components → 1 stim
+- `craft_purge`: 2 metal + 1 components → 2 purge_canister
+
+### Escort
+
+Restored hosts follow rescuer (already M2) until `inHqRadius`; then appealing.
+If player dies / overwhelmed mid-escort: candidate waits at last pos (or lost if far).
+
+### Perks (light)
+
+On join, assign perk from `data/perks.json` by kind; apply simple modifiers already
+readable by combat (e.g. +ammo capacity, quieter sprint, faster administer — pick 3).
+
+### Overwhelmed update
+
+Wake at HQ (Haven) as now; stash/inventory persist; escort candidates outside HQ may be lost.
+
+### View / HUD
+
+- Tab (or I): toggle inventory grid; when in HQ stash pane split
+- Craft panel when near workshop (list recipes + Craft button / key)
+- Survivor count + last perk toast on successful appeal
+- Save/Load buttons on title screen + Esc pause menu (solo/couch only if easy)
+- HQ marker ring already Haven — label "HQ"
+
+### Tests (T35+)
+
+- T35 HQ exists at origin; inRadius true inside / false outside
+- T36 restored host escorts then appeals; stay adds survivor + perk
+- T37 appeal fail removes candidate (deterministic seed cases)
+- T38 inventory stack/merge; transfer to stash only in range
+- T39 craft consumes ingredients and grants output; fails if missing
+- T40 getState/fromState round-trip preserves inv, stash, survivors, combat
+- T41 connector-save shape: JSON.stringify state deep-equal after parse
+- Keep T01–T34 green; T12 still deterministic
+
+### Explicitly out of M3
+
+Multi-zone beacons, TD placement, Map build queue, full RTS orders, RPG trees, lure gadget polish.
