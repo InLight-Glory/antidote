@@ -261,3 +261,98 @@ All 24 tests (T01-T24) pass; T12's 10,000-tick replay covers the new state.
 - `host.createHost({fromState})` expects M1-shaped state; M0 snapshots (no `weather`, `world.solids`, `player.y`)
   are not migrated. There is no save UI yet, so nothing persisted is affected.
 - Old `index.php` root files are not retired yet.
+
+## L4 - M2 planned (Restore loop)
+
+Goal: signature compassion combat loop on the M1 walking sim. Find a host (compass) →
+tranq-subdue → hold-E administer (loud) → stabilize while swarm waves attack → greet.
+Escort/recruit/appeal is stubbed for M3 (host becomes `restored` and idles near player).
+
+Compassion rule: weapons that can kill only hit **swarm**; hosts take tranq/shove only.
+
+### State additions (plain JSON)
+
+```
+state.combat = {
+  hosts: [host],
+  swarm: [unit],
+  projectiles: [proj],
+  gadgets: [gadget],
+  noise: [{x,z,r,loud,untilTick}],
+  heatByZone: { "zx,zz": 0-100 },
+  waves: [{hostId, wave, nextAt, done}]
+}
+host = { id, kind: drifter|howler|brute, x,z,y, yaw, hp, maxHp,
+         fsm: idle|patrol|investigate|chase|stunned|administering|stabilizing|restored|lost,
+         stunDarts, stunNeeded, alertTimer, targetPlayerId|null, phaseTimer }
+swarm unit = { id, kind: skitter|guard, x,z,y, yaw, hp, maxHp,
+               fsm: idle|investigate|chase|attack|distracted|lured|dead,
+               targetId|null, attackCd }
+player += { hp, maxHp, weapon: tranq|baton|purge, ammo: {tranq_dart, purge_canister},
+            gadget: flare|lure|stim|null, reloadTimer, aim: bool, fireCd,
+            administering: null|{hostId, t}, overwhelmed: bool }
+```
+
+### Modules (new under `src/engine/combat/` or `src/engine/ai/`)
+
+| File | Role |
+|------|------|
+| noise.js | emitNoise(state, evt); decay; query loudness at pos |
+| senses.js | canSee / canHear (cone + radius; crouch/rain/night modifiers) |
+| hosts.js | spawn from nearby uncured nests; FSM step; tranqHit; startAdminister; stabilize |
+| swarm.js | spawn waves on administer; FSM; takeDamage (purge/baton only) |
+| weapons.js | fire ray/projectile; reload; baton melee; compassion gates |
+| restore.js | orchestrate administer hold, stabilize timer, wave schedule, greet |
+| combat.js | tick glue called from host.tick |
+
+### Commands
+
+- `input` += `aim`, `fire`, `useGadget`, `weaponSlot` (or separate cmds)
+- `fire` (not leaderOnly): LMB — tranq if weapon tranq (hosts only), purge if purge (swarm only), baton if baton
+- `reload` (R): reloadTimer from balance
+- `setWeapon` (1-3): tranq / baton / purge
+- `useGadget` (Q): flare/lure/stim from inventory stub (start with starter kit)
+- `interact` while aiming at stunned host OR hold-E: start/continue administer (2.5 s); cancel if move away / release
+- Keep F for loot/nest; E preferred for cure (connector: hold KeyE)
+
+### Balance (data/balance.json)
+
+`restore.administerSec` 2.5, `stabilizeSec` 9, `tranqHeadMul` 1.5, `bruteDarts` 2,
+`swarmWaves` 2, `swarmPerWave` 4, `playerMaxHp` 100, `swarmContactDmg`, ranges, noise radii.
+Starter kit on join: tranq pistol + 12 darts, baton, 2 flares, 1 stim, 2 antidote (implicit for administer).
+
+### Spawn
+
+When a chunk with uncured nests loads and hosts for that nest id are missing, spawn 1 host
+near the nest (kind from NEST/LOOT roll). Howlers raise heat on scream. Cap active hosts
+(e.g. 12) for perf.
+
+### Tick order addendum
+
+After movement + weather: `noise.decay` → `combat.step` (hosts, swarm, projectiles, restore phases)
+→ apply player damage / overwhelmed → streaming.
+
+Overwhelmed (hp<=0): emit event, teleport to Haven origin, hp=half, lose nearby unsecured
+(administering/stabilizing) hosts as `lost`.
+
+### View / HUD
+
+- Compass pip toward nearest non-restored host (and optional swarm threat pip)
+- Reticle states: empty / host / swarm / administer progress / stabilize vitals ring
+- Noise ring pulse when emitting
+- Host/swarm meshes (simple capsules/low-poly); stunned cyan; stabilizing pulse
+- Weapon name + ammo in HUD; "HOLD E" prompt when in range of stunned host
+
+### Tests (T25+)
+
+- T25 host spawns near uncured nest; none in home/haven
+- T26 tranq stuns drifter in 1 dart; brute needs 2; purge does not damage hosts
+- T27 baton damages skitter, shoves host without hp loss
+- T28 administer hold 2.5s → stabilizing; cancel if player leaves range
+- T29 stabilize completes → restored; swarm waves spawn during stabilize
+- T30 noise from sprint/fire/administer raises investigate; rain reduces hearing
+- T31 player hp to 0 → overwhelmed respawn at haven; in-progress host lost
+- T32 compass target is nearest unrestored host
+- T12 replay still deterministic with combat state
+
+Escort follow + appeal = M3 (restored hosts idle / face player only in M2).
