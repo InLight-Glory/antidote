@@ -34,7 +34,11 @@
     function thirdPerson(p, dt) {
       var cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
       var fx = -Math.sin(p.yaw) * cp, fy = sp, fz = -Math.cos(p.yaw) * cp;
-      var px = p.x, py = p.y + mv.thirdPersonHeight, pz = p.z;
+      var py = p.y + mv.thirdPersonHeight;
+      // Over the right shoulder, held inside any solid beside the player.
+      var rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+      var side = A.world.collision.raycast(opts.solidsNear(p.x, p.z), p.x, p.z, rx, rz, mv.thirdPersonShoulder, py - 1.6, py + 1.0, 0.2);
+      var px = p.x + rx * side, pz = p.z + rz * side;
       var want = mv.thirdPersonBack;
       var horiz = want * cp;
       var target = want;

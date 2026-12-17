@@ -78,7 +78,8 @@
       "pitchMax": 1.2,
       "lookSensitivity": 0.0025,
       "thirdPersonBack": 2.2,
-      "thirdPersonHeight": 1.4
+      "thirdPersonHeight": 1.75,
+      "thirdPersonShoulder": 0.6
     },
     "weather": {
       "rainChance": 0.25,
