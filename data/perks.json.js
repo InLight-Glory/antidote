@@ -35,6 +35,21 @@
         "behavior": "night_sight_mult",
         "value": 1.2
       }
+    },
+    "byKind": {
+      "drifter": [
+        "scavenger",
+        "light_step",
+        "field_medic"
+      ],
+      "howler": [
+        "light_step",
+        "field_medic"
+      ],
+      "brute": [
+        "field_medic",
+        "scavenger"
+      ]
     }
   };
 })(globalThis);

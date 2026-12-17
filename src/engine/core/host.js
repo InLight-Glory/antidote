@@ -11,7 +11,7 @@
     var D = A.dataApi;
     var hz = D.bal('session.hz');
     var worldSeed = A.rng.seedFromText(seedText);
-    return {
+    var st = {
       v: 1,
       seedText: String(seedText == null ? '' : seedText),
       worldSeed: worldSeed,
@@ -25,15 +25,22 @@
       world: A.world.chunks.createWorldState(),
       weather: A.world.weather.createState(worldSeed),
       combat: A.combat.core.createState(),
+      base: null,
+      meta: { saveVersion: A.base.core.SAVE_VERSION },
       marks: {},
       ids: {}
     };
+    st.base = A.base.core.createState(st);
+    return st;
   }
 
   function createHost(seedText, options) {
     var o = options || {};
     var state = o.fromState ? JSON.parse(JSON.stringify(o.fromState)) : createInitialState(seedText, o);
-    if (o.fromState) A.combat.core.migrate(state);
+    if (o.fromState) {
+      A.combat.core.migrate(state);
+      A.base.core.migrate(state);
+    }
     var bus = A.events.createEventBus();
     var log = [];
     var accumulator = 0;
@@ -95,6 +102,7 @@
       events = events.concat(A.clock.stepTicks(state.clock, 1));
       events = events.concat(A.world.weather.step(state, dt));
       events = events.concat(A.combat.core.step(state, dt, events));
+      events = events.concat(A.base.core.step(state, dt, events));
       events = events.concat(A.world.chunks.stepStreaming(state));
       emitAll(events);
       bus.emit('tick', { tick: state.tick });

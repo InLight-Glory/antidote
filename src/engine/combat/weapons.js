@@ -145,6 +145,7 @@
     var w = C().weapons[p.weapon];
     if (p.reloadTimer > 0) return { ok: false, reason: 'reloading' };
     if (p.mag[p.weapon] >= w.mag) return { ok: false, reason: 'full' };
+    A.base.inventory.ensureBelt(p, w.ammo, w.mag - p.mag[p.weapon]);
     if (!(p.ammo[w.ammo] > 0)) return { ok: false, reason: 'no_ammo' };
     p.reloadTimer = w.reloadSec;
     events.push({ type: 'reload_start', playerId: p.id, weapon: p.weapon });
@@ -162,7 +163,7 @@
   function fireGun(state, p, events) {
     var w = C().weapons[p.weapon];
     if (p.mag[p.weapon] <= 0) {
-      if (p.ammo[w.ammo] > 0) startReload(state, p, events);
+      if (A.base.inventory.available(p, w.ammo) > 0) startReload(state, p, events);
       else events.push({ type: 'no_ammo', playerId: p.id, weapon: p.weapon });
       return;
     }
@@ -250,7 +251,7 @@
     if (p.hp <= 0) return { ok: false, reason: 'down' };
     var k = kind || p.gadget;
     if (k !== 'flare' && k !== 'stim') return { ok: false, reason: 'not_available' };
-    if (!(p.items[k] > 0)) return { ok: false, reason: 'no_gadget' };
+    if (!A.base.inventory.ensureBelt(p, k, 1)) return { ok: false, reason: 'no_gadget' };
     if (k === 'stim') {
       if (p.hp >= p.maxHp) return { ok: false, reason: 'full_hp' };
       p.items.stim--;
@@ -274,10 +275,11 @@
     return { ok: true };
   }
 
-  // Inside the Haven: heal over time and top the kit back up to the starter amounts.
-  function havenCare(p, dt, events) {
+  // Inside the Haven: heal over time (faster at the HQ infirmary) and top the kit back up to the
+  // starter amounts.
+  function havenCare(state, p, dt, events) {
     var c = C();
-    if (p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + c.havenHealPerSec * dt);
+    if (p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + c.havenHealPerSec * A.base.outpost.healMul(state, p) * dt);
     var kit = c.starterKit;
     var changed = false;
     var w = c.weapons;
@@ -323,13 +325,13 @@
       if (p.sprinting) {
         p.noiseCd -= dt;
         if (p.noiseCd <= 0) {
-          A.combat.noise.emit(state, { x: p.x, z: p.z, r: nz.sprint, kind: 'sprint', by: p.id });
+          A.combat.noise.emit(state, { x: p.x, z: p.z, r: nz.sprint * A.base.survivors.perkMul(state, 'noise_mult'), kind: 'sprint', by: p.id });
           p.noiseCd = nz.sprintEverySec;
         }
       } else {
         p.noiseCd = 0;
       }
-      if (p.safe && p.hp > 0) havenCare(p, dt, events);
+      if (p.safe && p.hp > 0) havenCare(state, p, dt, events);
       if (p.fireReq) {
         p.fireReq = false;
         fire(state, p, events);

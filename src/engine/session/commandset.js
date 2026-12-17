@@ -184,7 +184,36 @@
     type: 'interact',
     leaderOnly: false,
     validate: function () { return null; },
-    apply: function (state, cmd) { return A.world.chunks.interact(state, cmd.playerId); }
+    apply: function (state, cmd) {
+      var res = A.world.chunks.interact(state, cmd.playerId);
+      if (res.ok) A.base.core.onInteract(state, res.events);
+      return res;
+    }
+  });
+
+  // ---- M3 outpost. Not leaderOnly: everyone manages their own pack, the shared stash and crafting.
+  // Allowed in any mode (the stash/workshop range check is the gate).
+
+  register({
+    type: 'invMove',
+    leaderOnly: false,
+    validate: function (p) { return A.base.inventory.validateMove(p); },
+    apply: function (state, cmd) {
+      var pl = A.session.players.byId(state, cmd.playerId);
+      A.base.core.equipPlayer(pl);
+      return A.base.inventory.invMove(state, pl, cmd.payload);
+    }
+  });
+
+  register({
+    type: 'craft',
+    leaderOnly: false,
+    validate: function (p) { return typeof p.recipeId === 'string' && A.dataApi.recipe(p.recipeId) ? null : 'bad_payload'; },
+    apply: function (state, cmd) {
+      var pl = A.session.players.byId(state, cmd.playerId);
+      A.base.core.equipPlayer(pl);
+      return A.base.craft.craft(state, pl, cmd.payload.recipeId);
+    }
   });
 
   register({

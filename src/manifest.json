@@ -6,6 +6,7 @@
     "data/balance.json.js",
     "data/items.json.js",
     "data/perks.json.js",
+    "data/recipes.json.js",
     "data/_hash.json.js"
   ],
   "engine": [
@@ -28,6 +29,12 @@
     "src/engine/combat/hosts.js",
     "src/engine/combat/swarm.js",
     "src/engine/combat/restore.js",
+    "src/engine/base/outpost.js",
+    "src/engine/base/inventory.js",
+    "src/engine/base/craft.js",
+    "src/engine/base/appeal.js",
+    "src/engine/base/survivors.js",
+    "src/engine/base/base.js",
     "src/engine/core/host.js"
   ],
   "net": [
@@ -38,7 +45,8 @@
     "src/connector/sessionConnector.js",
     "src/connector/input.js",
     "src/connector/worldConnector.js",
-    "src/connector/hudConnector.js"
+    "src/connector/hudConnector.js",
+    "src/connector/saveConnector.js"
   ],
   "view": [
     "src/view/render/cameraRig.js",
@@ -46,6 +54,7 @@
     "src/view/render/actors.js",
     "src/view/render/renderer.js",
     "src/view/ui/hud.js",
+    "src/view/ui/panels.js",
     "src/view/ui/title.js"
   ],
   "boot": [

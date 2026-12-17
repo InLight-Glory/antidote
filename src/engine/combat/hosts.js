@@ -64,7 +64,8 @@
     for (i = 0; i < cs.hosts.length; i++) {
       var h = cs.hosts[i];
       if (h.chunk && !loaded[h.chunk] && (isWild(h) || h.fsm === 'stunned')) continue;
-      if (h.fsm === 'restored' && K().nearestPlayer(state, h.x, h.z, null).d > A.dataApi.bal('restore.restoredLeaveDist')) {
+      if (h.fsm === 'restored' && !A.base.outpost.inHq(state, h.x, h.z) &&
+          K().nearestPlayer(state, h.x, h.z, null).d > A.dataApi.bal('restore.restoredLeaveDist')) {
         events.push({ type: 'host_departed', hostId: h.id });
         continue;
       }
@@ -226,7 +227,8 @@
     }
   }
 
-  // Restored hosts stay near their rescuer (escort/appeal is M3).
+  // Restored hosts stay near their rescuer; base.survivors decides when they escort, wait, appeal
+  // or leave.
   function follow(state, h, dt) {
     var dm = dims(h);
     var resc = A.session.players.byId(state, h.rescuerId) || K().nearestPlayer(state, h.x, h.z, null).p;
@@ -256,7 +258,7 @@
         }
         return true;
       case 'restored':
-        follow(state, h, dt);
+        A.base.survivors.moveRestored(state, h, dt);
         return true;
       default:
         break;
@@ -289,6 +291,7 @@
     tranqHit: tranqHit,
     shove: shove,
     stun: stun,
+    follow: follow,
     step: step
   };
 })(globalThis);

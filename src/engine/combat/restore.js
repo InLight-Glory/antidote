@@ -12,6 +12,9 @@
 
   function hostById(state, id) { return K().byId(state.combat.hosts, id); }
 
+  // Field Medic survivors shorten the hold.
+  function administerSec(state) { return R().administerSec * A.base.survivors.perkMul(state, 'cure_time_mult'); }
+
   // Nearest stunned host within administerRange of player p.
   function administerTarget(state, p) {
     var hs = state.combat.hosts;
@@ -107,13 +110,13 @@
       var every = Math.round(A.dataApi.bal('noise.administerEverySec') * state.hz);
       p.administering.t += dt;
       if (Math.round(p.administering.t * state.hz) % every === 0) emitAdminNoise(state, p, h);
-      if (p.administering.t >= r.administerSec - 1e-9) complete(state, p, h, events);
+      if (p.administering.t >= administerSec(state) - 1e-9) complete(state, p, h, events);
       return;
     }
     if (!p.administerHeld || p.mode !== 'field' || p.hp <= 0) return;
     var target = administerTarget(state, p);
     if (!target) return;
-    if (!(p.items.antidote_vial > 0)) {
+    if (!A.base.inventory.ensureBelt(p, 'antidote_vial', 1)) {
       p.administerHeld = false;
       events.push({ type: 'no_antidote', playerId: p.id, hostId: target.id });
       return;
@@ -189,6 +192,7 @@
 
   A.combat.restore = {
     administerTarget: administerTarget,
+    administerSec: administerSec,
     setHeld: setHeld,
     loseHost: loseHost,
     overwhelm: overwhelm,

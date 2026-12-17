@@ -95,6 +95,7 @@
       invulnerable: false
     };
     A.combat.core.equip(p);
+    A.base.core.equipPlayer(p);
     slots[slot] = p;
     var events = [{ type: 'player_joined', playerId: p.id, slot: slot }];
     if (state.players.leaderSlot < 0 || !slots[state.players.leaderSlot]) {

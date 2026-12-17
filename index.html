@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ANTIDOTE - FPR M2 restore loop</title>
+  <title>ANTIDOTE - FPR M3 outpost & escort</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="src/view/ui/harness.css">
   <!-- Optional: without it the harness falls back to a canvas-2D top-down view. -->
@@ -18,6 +18,7 @@
   <script src="data/balance.json.js"></script>
   <script src="data/items.json.js"></script>
   <script src="data/perks.json.js"></script>
+  <script src="data/recipes.json.js"></script>
   <script src="data/_hash.json.js"></script>
   <!-- engine -->
   <script src="src/engine/core/rng.js"></script>
@@ -39,6 +40,12 @@
   <script src="src/engine/combat/hosts.js"></script>
   <script src="src/engine/combat/swarm.js"></script>
   <script src="src/engine/combat/restore.js"></script>
+  <script src="src/engine/base/outpost.js"></script>
+  <script src="src/engine/base/inventory.js"></script>
+  <script src="src/engine/base/craft.js"></script>
+  <script src="src/engine/base/appeal.js"></script>
+  <script src="src/engine/base/survivors.js"></script>
+  <script src="src/engine/base/base.js"></script>
   <script src="src/engine/core/host.js"></script>
   <!-- net -->
   <script src="src/net/LocalTransport.js"></script>
@@ -48,12 +55,14 @@
   <script src="src/connector/input.js"></script>
   <script src="src/connector/worldConnector.js"></script>
   <script src="src/connector/hudConnector.js"></script>
+  <script src="src/connector/saveConnector.js"></script>
   <!-- view -->
   <script src="src/view/render/cameraRig.js"></script>
   <script src="src/view/render/weatherFx.js"></script>
   <script src="src/view/render/actors.js"></script>
   <script src="src/view/render/renderer.js"></script>
   <script src="src/view/ui/hud.js"></script>
+  <script src="src/view/ui/panels.js"></script>
   <script src="src/view/ui/title.js"></script>
   <!-- boot -->
   <script src="src/connector/app.js"></script>

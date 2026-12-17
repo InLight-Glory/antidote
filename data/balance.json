@@ -183,6 +183,60 @@
     "heatScream": 15,
     "heatDecayPerSec": 0.1
   },
+  "base": {
+    "hqTier": 1,
+    "moduleRange": 3,
+    "modules": {
+      "stash": { "x": -6, "z": -7 },
+      "workshop": { "x": 6, "z": -7 },
+      "infirmary": { "x": 0, "z": 9 }
+    },
+    "infirmaryHealMul": 3,
+    "packW": 6,
+    "packH": 4,
+    "stashW": 8,
+    "stashH": 6,
+    "startStash": [
+      { "item": "scrap", "qty": 6 },
+      { "item": "wood", "qty": 3 },
+      { "item": "metal", "qty": 4 },
+      { "item": "components", "qty": 4 },
+      { "item": "food", "qty": 2 }
+    ],
+    "startStockpile": { "scrap": 0, "wood": 0, "metal": 0, "components": 0, "food": 0, "water": 0 },
+    "lootRolls": 2,
+    "appeal": {
+      "sec": 4,
+      "playerDist": 16,
+      "base": 0.55,
+      "rescued": 0.15,
+      "healedMin": 2,
+      "healedBonus": 0.1,
+      "stimBonus": 0.1,
+      "stimAssistDist": 12,
+      "kindMod": { "drifter": 0, "howler": -0.15, "brute": -0.05 },
+      "hurtPenalty": 0.3,
+      "interruptedPenalty": 0.1,
+      "noiseMax": 0.1,
+      "stayAt": 0.5
+    },
+    "escort": {
+      "waitResumeDist": 8,
+      "appealStopDist": 6,
+      "leaveSec": 6
+    },
+    "survivors": {
+      "postRadius": 11,
+      "yieldSec": 120,
+      "roles": {
+        "drifter": { "role": "scavenger", "yield": "scrap" },
+        "howler": { "role": "forager", "yield": "food" },
+        "brute": { "role": "hauler", "yield": "metal" }
+      },
+      "names": ["Ada", "Bram", "Cleo", "Dev", "Esme", "Finn", "Greta", "Hugo", "Iris", "Jonah", "Kira", "Lev", "Mara", "Nico", "Oona", "Pavel"],
+      "traits": ["steady", "quiet", "hopeful", "wary", "cheerful", "stubborn"]
+    }
+  },
   "difficulty": {
     "nestCapBase": 3,
     "nestCapPerLevel": 1,

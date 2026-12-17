@@ -30,6 +30,11 @@
     item: function (id) { return raw('items').items[id] || null; },
     lootTable: function (id) { return raw('items').lootTables[id] || null; },
     perk: function (id) { return raw('perks').perks[id] || null; },
+    recipes: function () { return raw('recipes'); },
+    recipe: function (id) {
+      var r = raw('recipes').recipes;
+      return Object.prototype.hasOwnProperty.call(r, id) ? r[id] : null;
+    },
     hash: function () { return (A.data && A.data._hash) || null; }
   };
 })(globalThis);

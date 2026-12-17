@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "recipes": {
+    "craft_tranq_pack": { "name": "Tranq pack", "module": "workshop", "in": { "scrap": 2, "components": 1 }, "out": { "item": "tranq_dart", "qty": 6 } },
+    "craft_flare": { "name": "Flare", "module": "workshop", "in": { "scrap": 1, "wood": 1 }, "out": { "item": "flare", "qty": 1 } },
+    "craft_stim": { "name": "Stim", "module": "workshop", "in": { "food": 1, "components": 1 }, "out": { "item": "stim", "qty": 1 } },
+    "craft_purge": { "name": "Purge canisters", "module": "workshop", "in": { "metal": 2, "components": 1 }, "out": { "item": "purge_canister", "qty": 2 } }
+  }
+}
