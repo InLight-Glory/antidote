@@ -13,7 +13,7 @@ In THIS repo: docs/iceberg.md, docs/STANDARDS.md, docs/STAGES.md. SPEC_FPR_OVERH
 
 HOW TO USE THIS FILE
   Part A-F describe WHAT the overhaul is for antidote2. Part G describes WHAT
-  IS BUILT (M0) in this folder. Part H is the scaffold recipe if needed again.
+  IS BUILT (M0) in this folder; M1 as-built is in docs/iceberg.md L4. Part H is the scaffold recipe if needed again.
   Tags: [DECIDED] = owner said so.  [PROPOSED] = my recommendation, changeable.
         [BUILT] = exists in code and tested.  [PLANNED] = spec only.
 
@@ -311,9 +311,10 @@ PART F. ROADMAP (each milestone ends playable)
   M0  [BUILT]   Snapshot & scaffolding: archive antidote2 FPS sandbox; new
                 layout; seed/chunk/clock engines; multi-player-ready
                 foundations; test runner.
-  M1  [PLANNED] FP walking sim: first-person controller + third-person toggle
+  M1  [BUILT]   FP walking sim: first-person controller + third-person toggle
                 (V) + CameraRig; collisions, vault, fog, rain, procedural
-                low-poly trees/rocks/buildings.  (L4 not yet written in this repo)
+                low-poly trees/rocks/buildings.  (as-built: docs/iceberg.md
+                "L4 - M1 as-built"; tests T18-T24)
   M2  [PLANNED] The Restore loop: hosts + senses AI, tranq/reload/aim, hold-E
                 cure, swarm waves, baton, gadgets, stabilize, HUD + compass.
   M3  [PLANNED] Outpost & escort: HQ, appeal, perks, stash + grid inventory,

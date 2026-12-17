@@ -1,6 +1,6 @@
 # ANTIDOTE - Iceberg (architecture L1-L4)
 
-Project: **antidote2**. Status: **S0 / M0 BUILT** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
+Project: **antidote2**. Status: **S1 / M1 BUILT** (2026-12-17; S0 / M0 built the same day). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
 Rules: `docs/STANDARDS.md`. Stages: `docs/STAGES.md`. Design summary: `docs/ANTIDOTE_OVERHAUL_SUMMARY.md`.
 
 ---
@@ -27,7 +27,7 @@ View  ->  Connector  ->  [Transport]  ->  Engine (session host)  ->  Data
 | View | Rendering, HUD, title screen | DOM, THREE |
 
 Engine subsystems: **core** (rng, events, ids, data, clock, commands, host), **session** (players,
-permissions, commandset), **world** (chunks). Later stages add ai, combat, zones, base, survivors, rpg.
+permissions, commandset), **world** (chunks, collision, weather). Later stages add ai, combat, zones, base, survivors, rpg.
 
 ## L3 - Module map and data flow
 
@@ -36,20 +36,21 @@ data/                     balance.json items.json perks.json  (+ GENERATED *.jso
 src/manifest.json         load order (groups: data, engine, net, connector, view, boot)
 src/engine/core/          rng events ids data clock commands host
 src/engine/session/       players permissions commandset
-src/engine/world/         chunks
+src/engine/world/         chunks collision weather
 src/net/                  LocalTransport
 src/connector/            dataConnector sessionConnector input worldConnector hudConnector app
-src/view/render/          renderer   (throw-away M0 harness)
+src/view/render/          cameraRig weatherFx renderer
 src/view/ui/              hud title harness.css
 tools/                    load-engine sync-data make-golden-rng
-tests/                    lib run engine/m0.test.js golden/rng.json
+tests/                    lib run engine/m0.test.js engine/m1.test.js golden/rng.json
 index.html                thin shell: data mirrors, then manifest scripts
 archive/fps_v1_2026-12-17 previous build, byte-identical
 ```
 
-Frame flow (browser): `app.frame` -> `session.update(dt)` -> `LocalTransport.update` -> `host.step(dt)`
+Frame flow (browser): `app.frame` -> `input.flush()` (one `input` with summed look deltas) -> `session.update(dt)` -> `LocalTransport.update` -> `host.step(dt)`
 (fixed 60 Hz ticks) -> snapshot (JSON copy) -> `worldConnector.sync` (regenerates chunk specs from seed +
-`chunkState`) -> `hudConnector.build` (view-model) -> `hud.update` + `renderer.render`.
+`chunkState`) -> `hudConnector.build` (view-model) -> `hud.update` + `renderer.render` (CameraRig places the
+camera from the snapshot; weatherFx draws rain).
 
 Input flow: key event -> `connector/input` -> `session.send(playerId, type, payload)` (adds `seq`) ->
 `transport.sendCommand` -> `host.submit` (validated now, applied next tick, re-checked) -> events ->
@@ -61,10 +62,10 @@ Input flow: key event -> `connector/input` -> `session.send(playerId, type, payl
 |-----------|-------|----------------|--------------|
 | dataConnector | `ANTIDOTE.data`, `_hash` | logs `[Connector:data]` on missing mirrors | title (error text) |
 | sessionConnector | transport snapshots | `host` + `LocalTransport` creation, joins, `sendCommand` with per-player `seq` | - |
-| input | key events (target from app) | `input`, `setMode`, `passLeadership`, `interact`, `markPoi` commands; Tab active player | hud toasts |
-| worldConnector | `state.world.loaded`, `chunkState`, `worldSeed` | `generateChunk` + `applyChunkState`, renderer add/remove | renderer |
-| hudConnector | snapshot state | view-model, toast text | hud, renderer |
-| app | everything above | boot, frame loop, `ANTIDOTE.app` debug handle | all |
+| input | key events, pointer-locked mouse deltas (targets from app) | `input` (one per frame via `flush`, carries look deltas), `setView`, `setMode`, `passLeadership`, `interact`, `markPoi` commands; Tab active player | hud toasts |
+| worldConnector | `state.world.loaded`, `chunkState`, `worldSeed` | `generateChunk` + `applyChunkState`, `collision.solidsForSpec`, renderer add/remove | renderer |
+| hudConnector | snapshot state | view-model (+ view, grounded, vaulting, weather), toast text | hud, renderer |
+| app | everything above | boot, frame loop, pointer lock on viewport click in Field, `ANTIDOTE.app` debug handle | all |
 
 ## L4 - M0 as-built
 
@@ -158,70 +159,105 @@ URL flags: `?autostart=1`, `?canvas=1` (force the canvas-2D fallback).
   (ids are prefix-stable, so `chunkState` stays valid).
 - No gamepads, split-screen, fullscreen Defense UI, 3 s invulnerability grace (M9).
 
-## L4 - M1 planned
+## L4 - M1 as-built
 
-Goal: the Field view becomes a first-person walking sim on the M0 world. M0 already draws trees, rocks,
+Goal: the Field view becomes a first-person walking sim on the M0 world. M0 already drew trees, rocks,
 nests, loot and POI boxes from `ChunkSpec`; M1 upgrades the camera, movement feel, collisions and weather.
-`world.gen.version` stays 1 (no change to `generateChunk` draw order).
+`world.gen.version` stays 1 (no change to `generateChunk` draw order). Built as planned, plus the jump/vault
+tap latch and the over-the-shoulder third-person offset found in the browser smoke.
 
 ### Engine state additions
 
 ```
 player += { y, vy, pitch, view: first|third, grounded, jumpHeld,
             vaulting: null | {t, duration, startX, startZ, startY, endX, endZ, endY, peakY} }
-player.intent += { jump, vault, lookDx, lookDy }      // look deltas accumulate, consumed each tick
+player.intent += { jump, vault, jumpTap, vaultTap, lookDx, lookDy }
+                 // jump/vault = held; *Tap and look deltas accumulate between ticks, consumed each tick
 state.weather = { cycle, raining, intensity, fogNear, fogFar }
 state.world.solids = [solid]                          // extra static solids (tests now, walls in M5)
 solid = { id, shape: cyl|box, x, z, r | hx,hz,rot, y0, y1 }   // derived for props, never stored per chunk
 ```
 
+Balance: new `movement` (walk/sprint/crouch speeds, eye heights, capsule 0.35 x 1.8 m, `stepUp` 0.4,
+`vaultMax` 1.2, `vaultDuration` 0.4 s, `vaultReach` 1, `vaultLandMax` 3, `gravity` 20, `jumpSpeed` 7,
+`fallDamageAbove` 3, pitch clamp +-1.2, `lookSensitivity` 0.0025 rad/px, third person 2.2 m back, pivot
+1.75 m, shoulder 0.6 m), `weather` (`rainChance` 0.25, fog 40/140 clear, 25/90 rain, 180 s cycle, 8 s fade)
+and `collision` (prop radii/heights, POI footprints per kind).
+
 ### Modules
 
 | File | API | Notes |
 |------|-----|-------|
-| world/chunks.js | `+ heightAtWorld(worldSeed, x, z)` | lattice heights, triangulated exactly like the renderer's terrain mesh |
-| world/collision.js (new) | `solidsForSpec`, `solidsNear`, `penetration`, `supportHeight`, `moveCapsule`, `resolveCapsuleMove`, `findVaultTarget`, `raycast` | trees/rocks/nests = vertical cylinders, POIs = oriented boxes; memoised per spec; XZ circle vs shape, vertical span decides block vs step-up |
-| world/weather.js (new) | `createState`, `rainingForCycle`, `step` | WEATHER stream keyed by `(worldSeed, cycle, 0)`; cycle = `floor(clock.tick / (cycleSec * hz))`; intensity eases toward target, fog lerps clear -> rain |
-| session/players.js | `stepMovement` rewritten, `emptyIntent` | look -> yaw/pitch, jump/vault edge-triggered, gravity, ground snap, collision slide |
-| session/commandset.js | `input` (+ lookDx/lookDy/jump/vault), `setView` (not leaderOnly) | `setView` only in Field (`wrong_mode` otherwise) |
+| world/chunks.js | `+ heightAtWorld(worldSeed, x, z)` | lattice heights (bounded memo), triangulated exactly like the renderer's terrain mesh |
+| world/collision.js (new) | `capsule`, `solidsForSpec`, `solidsNear`, `penetration`, `supportHeight`, `supportAt`, `moveCapsule`, `resolveCapsuleMove`, `findVaultTarget`, `raycast` | trees/rocks/nests = vertical cylinders, POIs = oriented boxes; per-spec memo + small 3x3 near-list cache; XZ circle vs shape, vertical span decides block vs step-up |
+| world/weather.js (new) | `createState`, `rainingForCycle`, `cycleOf`, `step` | WEATHER stream keyed by `(worldSeed, cycle, 0)`; cycle = `floor(clock.tick / (cycleSec * hz))`; cycle 0 starts at full intensity; intensity eases over `fadeSec`, fog lerps clear -> rain |
+| session/players.js | `stepMovement` rewritten (returns events), `emptyIntent` | look -> yaw/pitch, jump/vault edge-triggered with tap latch, gravity, ground snap, collision slide |
+| session/commandset.js | `input` (+ lookDx/lookDy within +-4000, jump, vault), `setView` (not leaderOnly) | `setView` only in Field (`wrong_mode` otherwise), emits `view_changed` |
+| core/host.js | initial `weather`; tick adds movement and weather events | |
+
+Tick order is M0's with `weather.step` after `clock.stepTicks` (before streaming). New events:
+`view_changed, weather_changed {raining, cycle}, vault, hard_landing {playerId, height}`.
 
 ### Movement (Field only, per tick)
 
 1. Look: `yaw -= lookDx * lookSensitivity` (mouse right turns right), `pitch -= lookDy * sens` clamped
    to `[pitchMin, pitchMax]`; Q/E turn kept. Look deltas zeroed after use.
 2. Vault in progress: tween x/z linearly, y on an arc through `peakY`; ignore other input; land at end.
-3. Jump/vault on the rising edge of `jump|vault` while grounded: vault if `findVaultTarget` finds an
-   obstacle ahead whose top is in `(feet + stepUp, feet + vaultMax]` with free landing within 3 m, else jump
-   (`vy = jumpSpeed`; `vault` alone never jumps).
+3. Jump/vault on the rising edge of `(jump|jumpTap) | (vault|vaultTap)` while grounded. `jumpHeld` tracks
+   only the held flags, so a press and release that arrive in the same tick (fast tap, low frame rate) still
+   trigger once, and holding Space never repeats. Vault if `findVaultTarget` finds an obstacle within
+   `vaultReach` whose top is in `(feet + stepUp, feet + vaultMax]` with a free landing within `vaultLandMax`,
+   else jump (`vy = jumpSpeed`; `vault` alone never jumps).
 4. Horizontal: `moveCapsule` (sub-steps <= r/2, up to 4 push-out passes). A solid blocks only when its top is
-   above `feet + stepUp`; lower solids are support (step-up).
+   above `feet + stepUp`; lower solids are support (step-up). Round colliders deflect glancing hits (slide).
 5. Vertical: support = max(terrain, tops of overlapping low solids). Grounded and support within `stepUp`
    -> snap; otherwise gravity; landing faster than a `fallDamageAbove` drop emits `hard_landing`
    (no health until M2).
-6. Map/Defense: no horizontal move; an active vault finishes instantly; gravity still settles the avatar.
+6. Map/Defense: no horizontal move or look; an active vault finishes instantly; gravity still settles the avatar.
 
 ### Weather
 
 Deterministic per cycle (180 s): `raining = WEATHER(worldSeed, cycle).next() < rainChance`. Event
-`weather_changed {raining}`. Fog near/far eased from `fogNear/fogFar` to `rainFogNear/rainFogFar`.
+`weather_changed {raining, cycle}`. Fog near/far eased from `fogNear/fogFar` to `rainFogNear/rainFogFar`.
+Seed "antidote" starts in rain; seed "wet" starts dry.
 
 ### View
 
-- `view/render/cameraRig.js`: Field first person at eye height (crouch lower), yaw+pitch; Field third
-  person orbits `thirdPersonBack` behind a pivot at `thirdPersonHeight`, pulled in by `collision.raycast`;
-  Map top-down and Defense elevated as in M0.
-- `view/render/weatherFx.js`: rain streaks around the camera, opacity = weather intensity.
-- Renderer: fog from `state.weather` in Field; own avatar hidden in first person; avatar at `player.y`;
-  low-poly props (2-tier pines, faceted oaks, rotated rocks, per-kind POI buildings that match colliders).
-- Pointer lock on viewport click in Field; mouse deltas summed per frame into one `input` command.
-- HUD: view mode tag, RAIN tag, crosshair in first person.
+- `view/render/cameraRig.js`: Field first person at eye height (crouch lower), yaw+pitch (YXZ); Field third
+  person over the right shoulder (`thirdPersonShoulder`, itself limited by a sideways raycast), orbiting
+  `thirdPersonBack` behind a pivot at `thirdPersonHeight`, pulled in by `collision.raycast` (min 0.6 m, snaps
+  in, eases out, never below ground + 0.3); Map top-down and Defense elevated as in M0. The camera is nudged
+  1 mm off the 12 m lattice: a terrain vertex exactly on the camera plane (clip w = 0) rasterises as black
+  garbage on SwiftShader.
+- `view/render/weatherFx.js`: 1600 rain streaks (line segments) in a 40 m box around the camera; draw range
+  and opacity follow weather intensity.
+- Renderer: fog from `state.weather` in Field, sky and light dim in rain; chunks beyond fog far are hidden;
+  own avatar hidden in first person; avatars at `player.y`; low-poly props (2-tier pines, faceted oaks,
+  rotated rocks, per-kind POI buildings that fill their colliders, nests, loot). Canvas fallback gets a rain tint.
+- Pointer lock on viewport click in Field (released outside Field); mouse deltas summed per frame into one
+  `input` command.
+- HUD: crosshair in first person, tags (mode, 1ST/3RD PERSON, VAULT/AIR, RAIN), "click to look" hint,
+  toasts for weather, view and hard landings.
 
 ### Commands / keys
 
-V toggles first/third (`setView`), mouse look (pointer lock), Space jump or vault.
+V toggles first/third (`setView`), mouse look (pointer lock, click the view), Space jump or vault (vault when
+a low obstacle is ahead). URL flag `?seed=<text>` pre-fills the title seed.
 
 ### Tests (`tests/engine/m1.test.js`)
 
 T18 collision blocks walking into a tree - T19 step-up <= 0.4 m, blocked above - T20 vault start and
-finish beyond the obstacle - T21 setView first/third, refused outside Field - T22 look intent within pitch
-clamps - T23 weather deterministic for seed/tick - T24 heightAtWorld == lattice, player grounds on terrain.
+finish beyond the obstacle, held Space does not repeat, tall wall turns Space into a jump, a same-tick tap
+still jumps once - T21 setView first/third, refused outside Field - T22 look intent within pitch clamps -
+T23 weather deterministic for seed/tick - T24 heightAtWorld == lattice, player grounds on terrain.
+All 24 tests (T01-T24) pass; T12's 10,000-tick replay covers the new state.
+
+### Known M1 gaps
+
+- No stamina; `hard_landing` is an event only (health arrives in M2).
+- Round trunks deflect glancing hits instead of stopping the player; nests are solid; the watchtower collider
+  is its full footprint box; crouch lowers the eye but not the capsule height.
+- Look is applied by the host tick, so the camera trails the mouse by up to one tick plus snapshot latency.
+- `host.createHost({fromState})` expects M1-shaped state; M0 snapshots (no `weather`, `world.solids`, `player.y`)
+  are not migrated. There is no save UI yet, so nothing persisted is affected.
+- Old `index.php` root files are not retired yet.

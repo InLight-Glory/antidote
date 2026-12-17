@@ -1,8 +1,8 @@
 # antidote
 
-**Project: antidote2.** Status: FPR overhaul, stage S0 / milestone M0 **BUILT**.
+**Project: antidote2.** Status: FPR overhaul, stage S1 / milestone M1 **BUILT** (S0 / M0 before it).
 ANTIDOTE is being rebuilt in this folder as a First-Person Restorer (FPR). The
-current playable entry is a throw-away M0 harness (`index.html`) on the new
+current playable entry (`index.html`) is a first-person walking sim on the new
 pure, deterministic, multiplayer-ready engine. The previous antidote2 FPS
 sandbox (`index.php` and its root files) is archived byte-identical in
 [`archive/fps_v1_2026-12-17/`](archive/fps_v1_2026-12-17/). The old root files
@@ -22,13 +22,23 @@ Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.m
 - Data in `data/*.json`, mirrored to `data/*.json.js` so the game runs from `file://` without a server.
 - 17 Node tests (T01-T17) that run the engines in a `vm` sandbox where `Math.random` and `Date` throw.
 
+## FPR M1 - what is built
+
+- First-person controller with pointer-lock mouse look, plus a third-person over-the-shoulder view (V)
+  through a CameraRig that pulls in when trees or buildings are in the way.
+- Capsule collisions against trees, rocks, nests and POI buildings; 0.4 m step-up; Space vaults obstacles
+  up to 1.2 m (or jumps when there is nothing to vault); gravity and terrain grounding.
+- Deterministic weather per seed: rain cycles every 180 s with fog closing in; rain streaks around the camera.
+- Low-poly procedural pines, oaks, rocks and per-kind POI buildings (shack, depot, watchtower).
+- 7 more tests (T18-T24): collision, step-up, vault/jump, view toggle, look clamps, weather, grounding.
+
 ## Run tests (Node 18+, no npm install)
 
 ```bash
 node tools/sync-data.js            # regenerate data/*.json.js mirrors + data/_hash.json.js
 node tools/sync-data.js --check    # fails if mirrors are stale
 node tools/make-golden-rng.js      # only when intentionally changing the RNG
-node tests/run.js                  # T01-T17, must be ALL PASS
+node tests/run.js                  # T01-T24, must be ALL PASS
 node tests/run.js T12              # run tests whose name contains "T12"
 ```
 
@@ -40,12 +50,17 @@ python3 -m http.server 8777
 ```
 
 Title screen: seed text, 1-4 local (couch) players, 0-3 simulated LAN players, difficulty.
-URL flags: `?autostart=1` skips the title, `?canvas=1` forces the canvas-2D fallback (used automatically
-when the Three.js CDN is unreachable).
+URL flags: `?autostart=1` skips the title, `?seed=<text>` sets the seed (`antidote` starts in rain, `wet`
+starts dry), `?canvas=1` forces the canvas-2D fallback (used automatically when the Three.js CDN is unreachable).
+
+Click the 3D view in Field to capture the mouse (pointer lock); Esc releases it.
 
 | Key | Action |
 |-----|--------|
 | WASD | move |
+| Mouse | look (after clicking the view) |
+| Space | jump; vault when a low obstacle (<= 1.2 m) is just ahead |
+| V | toggle first / third person (Field only) |
 | Shift | sprint |
 | C | crouch (toggle) |
 | Q / E | turn left / right |
