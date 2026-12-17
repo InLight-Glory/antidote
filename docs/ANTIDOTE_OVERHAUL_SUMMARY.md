@@ -1,36 +1,32 @@
 # ANTIDOTE - FPR Overhaul Summary
 
-Adapted from the reusable update template for this repository. Parts A-F are the design (unchanged except for `[ADAPT]` notes); Part G is what this repo actually built in S0/M0; Part H is the recipe.
+**Project: antidote2** (`InLight-Glory/antidote`). This is the overhaul for *this* folder. Parts A–F are the design; Part G is what antidote2 built in S0/M0; Part H is the scaffold recipe if needed again.
 
 ```text
-ANTIDOTE — FPR OVERHAUL: FULL SUMMARY (reusable update template)
+ANTIDOTE — FPR OVERHAUL: FULL SUMMARY (antidote2)
 ==================================================================
-Written: 2026-12-17      Source project: antidote-isoClaude
-Adapted: 2026-12-17      Target: InLight-Glory/antidote (FPS sandbox -> FPR S0/M0)
+Written: 2026-12-17      Project: antidote2 (InLight-Glory/antidote)
 Full docs: SPEC_FPR_OVERHAUL.md (design), iceberg.md (architecture L1-L4),
            STANDARDS.md (rules), dev_ideas.md DI-012.
 In THIS repo: docs/iceberg.md, docs/STANDARDS.md, docs/STAGES.md. SPEC_FPR_OVERHAUL.md
-           and dev_ideas.md were not available and are not yet written here.
+           and dev_ideas.md are not yet written here.
 
 HOW TO USE THIS FILE
-  Part A-F describe WHAT the overhaul is (design decisions you can copy into
-  another attempt's spec). Part G describes WHAT IS BUILT (M0). Part H is the
-  step-by-step recipe for applying the update to another attempt.
+  Part A-F describe WHAT the overhaul is for antidote2. Part G describes WHAT
+  IS BUILT (M0) in this folder. Part H is the scaffold recipe if needed again.
   Tags: [DECIDED] = owner said so.  [PROPOSED] = my recommendation, changeable.
         [BUILT] = exists in code and tested.  [PLANNED] = spec only.
-  Items marked [ADAPT] depend on what the other attempt already has.
 
 
 =====================================================================
 PART A. WHAT CHANGED AT THE TOP LEVEL
 =====================================================================
-FROM: a single-file isometric Three.js tech demo ("Parasite Rescue" / iso).
-      [ADAPT] In this repo FROM = a Three.js r128 FPS/RTS/TD sandbox (index.php,
-      PointerLock, curing mechanic, base building), archived byte-identical at
-      archive/fps_v1_2026-12-17/.
-TO:   ANTIDOTE as a FIRST-PERSON RESTORER (FPR) — walk a broken low-poly
-      world, CURE the infected instead of killing them, and use the people
-      you save to take back zone after zone.  [DECIDED]
+FROM: antidote2's Three.js r128 FPS/RTS/TD sandbox (index.php, PointerLock,
+      curing mechanic, base building, wood/stone economy). Archived
+      byte-identical at archive/fps_v1_2026-12-17/.  [DECIDED]
+TO:   ANTIDOTE (antidote2) as a FIRST-PERSON RESTORER (FPR) — walk a broken
+      low-poly world, CURE the infected instead of killing them, and use the
+      people you save to take back zone after zone.  [DECIDED]
 
 Visual/feel reference: DeadPoly (Steam 1621070) — low-poly arcade survival
 looter-shooter with base building, crafting, scavenging, leveling, questing.
@@ -78,12 +74,10 @@ PART B. THE THREE VIEWS / CAMERA MODES  [DECIDED by owner]
                                        open their own Map to pan, zoom and
                                        mark points of interest in their
                                        player color. Commands = leader only.
-  Defense  ISOMETRIC (old iso camera   tower-defense: place/upgrade towers,  B
-           reused; [ADAPT] this repo
-           had no iso camera - M0
-           harness has a temp one)                     turrets, walls, gates, traps around
-                                       an outpost; watch/steer a raid.
-                                       LEADER ONLY.
+  Defense  ISOMETRIC (ortho Defense    tower-defense: place/upgrade towers,  B
+           camera; antidote2 FPS       turrets, walls, gates, traps around
+           build had none yet — M0     an outpost; watch/steer a raid.
+           harness has a temp one)     LEADER ONLY.
 
 Rules:
   - One world, one simulation. The cameras are views of the same scene;
@@ -314,8 +308,9 @@ engines never touch the DOM.
 =====================================================================
 PART F. ROADMAP (each milestone ends playable)
 =====================================================================
-  M0  [BUILT]   Snapshot & scaffolding: archive iso; new layout; seed/chunk/
-                clock engines; multi-player-ready foundations; test runner.
+  M0  [BUILT]   Snapshot & scaffolding: archive antidote2 FPS sandbox; new
+                layout; seed/chunk/clock engines; multi-player-ready
+                foundations; test runner.
   M1  [PLANNED] FP walking sim: first-person controller + third-person toggle
                 (V) + CameraRig; collisions, vault, fog, rain, procedural
                 low-poly trees/rocks/buildings.  (L4 not yet written in this repo)
@@ -382,7 +377,7 @@ M0 behaviours enforced by the engine:
   - Pause/fullscreen preconditions: couch/solo + all local players in the Haven;
     never with LAN/mixed.
   - Chunk streaming around all players (union, hysteresis, cluster shrink) WITH a
-    hard cap of 80 active chunks (closes the source project's known gap).
+    hard cap of 80 active chunks (closes a known M0 streaming gap).
   - Day/night clock with dawn/dusk events (720 s day, integer ticks).
   - Commands sorted by (slot, seq), 8/tick/player, pending queue bounded at 64.
 
@@ -400,10 +395,10 @@ most 60 chunks loaded, SAFE/EXPOSED banner, Map exposed auto-crouch, leadership
 pass, mixed topology => no pause, canvas fallback.
 NOT verified: gamepads (not wired until M9).
 
-Differences from the source project's Part G:
-  - Golden RNG vectors are a fresh baseline: the old FPS build had no
-    hashSeed/mulberry32 (Level1.js used Date.now + an LCG), so nothing to match.
-  - No old iceberg to archive; old root files not yet retired (see Part H step 8).
+Notes for antidote2 Part G:
+  - Golden RNG vectors are a fresh baseline: the pre-FPR FPS build had no
+    hashSeed/mulberry32 (Level1.js used Date.now + an LCG).
+  - No pre-FPR iceberg to archive; old root files not yet retired (see Part H step 8).
   - Extra harness commands: interact (F, take loot / cure nest placeholder) and
     markPoi (P).
 
@@ -412,9 +407,9 @@ next local player, L = pass leadership, M = Map, B = Defense (leader only),
 F interact, P mark POI.  URL flags: ?autostart=1  ?canvas=1
 
 =====================================================================
-PART H. HOW TO APPLY THIS UPDATE TO ANOTHER ATTEMPT
+PART H. SCAFFOLD RECIPE (antidote2 / re-apply)
 =====================================================================
- 1. ARCHIVE first: copy the attempt's current build to archive/<name>_v1_<date>/
+ 1. ARCHIVE first: copy the current antidote2 build to archive/<name>_v1_<date>/
     (game file, data, README, issue tracker, vendor/, tests/, launchers). Run its
     own tests inside the archive. Move its iceberg.md to archive/iceberg_v1_<date>.md.
  2. DOCS BEFORE CODE (STANDARDS gate): copy SPEC_FPR_OVERHAUL.md, adapt Part 3

@@ -1,10 +1,12 @@
 # antidote
 
-**Status: FPR overhaul, stage S0 / milestone M0 BUILT.** ANTIDOTE is being rebuilt as a First-Person
-Restorer (FPR). The current playable entry point is a throw-away M0 harness (`index.html`) that sits on the
-new pure, deterministic, multiplayer-ready engine. The previous FPS sandbox (`index.php` and its root files)
-is archived byte-identical in [`archive/fps_v1_2026-12-17/`](archive/fps_v1_2026-12-17/). The old root
-files are still in place but nothing new depends on them.
+**Project: antidote2.** Status: FPR overhaul, stage S0 / milestone M0 **BUILT**.
+ANTIDOTE is being rebuilt in this folder as a First-Person Restorer (FPR). The
+current playable entry is a throw-away M0 harness (`index.html`) on the new
+pure, deterministic, multiplayer-ready engine. The previous antidote2 FPS
+sandbox (`index.php` and its root files) is archived byte-identical in
+[`archive/fps_v1_2026-12-17/`](archive/fps_v1_2026-12-17/). The old root files
+are still in place but nothing new depends on them.
 
 Docs: [`docs/STAGES.md`](docs/STAGES.md) (S0-S10 roadmap) · [`docs/iceberg.md`](docs/iceberg.md) (architecture L1-L4) ·
 [`docs/STANDARDS.md`](docs/STANDARDS.md) (rules) · [`docs/ANTIDOTE_OVERHAUL_SUMMARY.md`](docs/ANTIDOTE_OVERHAUL_SUMMARY.md) (design).

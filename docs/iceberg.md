@@ -1,6 +1,6 @@
 # ANTIDOTE - Iceberg (architecture L1-L4)
 
-Status: **S0 / M0 BUILT** (2026-12-17). Previous build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
+Project: **antidote2**. Status: **S0 / M0 BUILT** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
 Rules: `docs/STANDARDS.md`. Stages: `docs/STAGES.md`. Design summary: `docs/ANTIDOTE_OVERHAUL_SUMMARY.md`.
 
 ---

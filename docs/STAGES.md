@@ -1,6 +1,7 @@
-# ANTIDOTE - FPR Stages
+# ANTIDOTE (antidote2) - FPR Stages
 
-Stage `Sn` is milestone `Mn` of the FPR overhaul (see `docs/ANTIDOTE_OVERHAUL_SUMMARY.md` Part F).
+Stage `Sn` is milestone `Mn` of the FPR overhaul for **antidote2**
+(see `docs/ANTIDOTE_OVERHAUL_SUMMARY.md` Part F).
 Each stage ends playable and with `node tests/run.js` ALL PASS.
 
 | Stage | Milestone | Scope | Status |
