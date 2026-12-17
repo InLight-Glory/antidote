@@ -136,6 +136,42 @@
     return { update: update };
   }
 
+  var ESCORT_TEXT = {
+    escorting: function (e) { return e.hqDist > 0 ? 'following ' + (e.mine ? 'you' : 'a teammate') + ' - HQ ' + Math.round(e.hqDist) + ' m' : 'entering the HQ'; },
+    waiting: function (e) { return 'WAITING where its rescuer fell - go back for it (' + Math.round(e.dist) + ' m)'; },
+    appealing: function (e) { return 'deciding whether to stay - stay close'; },
+    leaving: function () { return 'decided to leave'; }
+  };
+
+  // Outpost HUD: escort/appeal cards, HQ module prompts.
+  function createBase(rootEl) {
+    var box = el('div', 'hud-escort', rootEl);
+    var prompt = el('div', 'hud-baseprompt', rootEl);
+    var lastBox = '';
+
+    function update(b, field, invOpen) {
+      var list = b ? b.escorts : [];
+      show(box, !!list.length);
+      var html = list.slice(0, 3).map(function (e) {
+        var appeal = e.fsm === 'appealing';
+        return '<div class="esc ' + e.fsm + '"><div><b>' + (appeal ? 'APPEAL' : e.fsm === 'leaving' ? 'LEAVING' : 'ESCORT') + '</b> &middot; ' + e.kind + ' &middot; ' +
+          ESCORT_TEXT[e.fsm](e) + (appeal ? ' ' + Math.round(e.progress * 100) + '%' : '') + '</div>' +
+          (appeal ? '<div class="hud-bar appeal"><div class="hud-bar-fill" style="width:' + Math.round(e.progress * 100) + '%"></div></div>' : '') + '</div>';
+      }).join('');
+      if (html !== lastBox) { box.innerHTML = html; lastBox = html; }
+      var text = '';
+      if (b && field && !invOpen) {
+        if (b.near.workshop) text = 'WORKSHOP - press I to craft';
+        else if (b.near.stash) text = 'STASH - press I to store or take items';
+        else if (b.near.infirmary) text = 'INFIRMARY - healing x3 while you stand here';
+      }
+      show(prompt, !!text);
+      prompt.textContent = text;
+    }
+
+    return { update: update };
+  }
+
   function create(parent, rendererKind) {
     var rootEl = el('div', 'hud', parent);
     var banner = el('div', 'hud-banner', rootEl);
@@ -154,10 +190,11 @@
       '<b>LMB</b> fire &middot; <b>RMB</b> aim &middot; <b>R</b> reload &middot; <b>1-3</b> weapon &middot; <b>Q</b> gadget &middot; <b>G</b> switch gadget &middot; ' +
       '<b>hold E</b> administer antidote<br>' +
       '<b>Tab</b> next local player &middot; <b>L</b> pass leadership &middot; <b>M</b> Map &middot; <b>B</b> Defense (leader) &middot; ' +
-      '<b>F</b> interact &middot; <b>P</b> mark POI';
+      '<b>F</b> interact / take loot &middot; <b>P</b> mark POI &middot; <b>I</b> inventory + crafting &middot; <b>Esc</b> menu (save / load)';
     var lastRoster = '';
     var lastStatus = '';
     var combat = createCombat(rootEl);
+    var base = createBase(rootEl);
 
     // view = { pointerLocked, canLock } from app.js (view-side state, not engine state).
     function update(vm, view) {
@@ -171,6 +208,7 @@
       var field = !!a && a.mode === 'field';
       crosshair.style.display = field && a.view !== 'third' ? 'block' : 'none';
       combat.update(vm.combat, field, crosshair);
+      base.update(vm.base, field, !!v.panelOpen);
       lockHint.style.display = field && v.canLock && !v.pointerLocked ? 'block' : 'none';
       var statusHtml = (a ? '<span class="tag mode-' + a.mode + '">' + MODE_LABEL[a.mode] + '</span>' +
         (field ? ' <span class="tag view">' + (a.view === 'third' ? '3RD PERSON' : '1ST PERSON') + '</span>' : '') +
@@ -198,6 +236,8 @@
         '<div>Chunks: ' + vm.chunks.loaded + ' (r=' + vm.chunks.radius + ', clusters=' + vm.chunks.clusters + ')</div>' +
         (vm.combat ? '<div>Restored <b class="yes">' + vm.combat.stats.restored + '</b> &middot; lost <b class="no">' + vm.combat.stats.lost +
           '</b> &middot; swarm killed ' + vm.combat.stats.swarmKilled + '</div>' : '') +
+        (vm.base ? '<div>HQ survivors <b class="yes">' + vm.base.survivors.length + '</b>' +
+          (vm.base.perks.length ? ' &middot; perks: ' + vm.base.perks.map(function (pk) { return '<span title="' + pk.desc + '">' + pk.name + '</span>'; }).join(', ') : '') + '</div>' : '') +
         '<div>Tick ' + vm.tick + ' &middot; renderer ' + rendererKind + '</div>';
     }
 

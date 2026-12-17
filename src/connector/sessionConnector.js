@@ -9,12 +9,35 @@
     var max = A.dataApi.bal('session.maxPlayers');
     var localCount = Math.max(1, Math.min(max, o.localPlayers || 1));
     var remoteCount = Math.max(0, Math.min(max - localCount, o.remotePlayers || 0));
-    var host = A.host.createHost(o.seedText, { difficulty: o.difficulty });
+    var host = o.fromState
+      ? A.host.createHost(null, { fromState: o.fromState })
+      : A.host.createHost(o.seedText, { difficulty: o.difficulty });
     var transport = A.net.createLocalTransport(host, { clientId: 'local' });
     var remotes = [];
     var transportOf = {};
     var seqs = {};
     var local = [];
+
+    // A loaded save already holds its players: reattach them (and continue their command seq).
+    if (o.fromState) {
+      var st = host.peekState();
+      var byClient = {};
+      var saved = A.session.players.list(st);
+      for (var s = 0; s < saved.length; s++) {
+        var sp = saved[s];
+        seqs[sp.id] = st.cmd.lastSeq[sp.id] || 0;
+        if (sp.clientId === transport.clientId) {
+          local.push(sp.id);
+          transportOf[sp.id] = transport;
+          continue;
+        }
+        var rt = byClient[sp.clientId] = byClient[sp.clientId] || A.net.createLocalTransport(host, { clientId: sp.clientId, drive: false });
+        remotes.push({ transport: rt, playerId: sp.id });
+        transportOf[sp.id] = rt;
+      }
+      localCount = local.length ? 0 : 1;
+      remoteCount = 0;
+    }
 
     for (var i = 0; i < localCount; i++) {
       var r = transport.join('P' + (i + 1));
@@ -51,6 +74,8 @@
         return n;
       },
       snapshot: function () { return transport.latest(); },
+      saveState: function () { return host.getState(); },
+      loaded: !!o.fromState,
       activeId: function () { return local[activeIndex] || null; },
       nextLocal: function () {
         activeIndex = (activeIndex + 1) % Math.max(1, local.length);

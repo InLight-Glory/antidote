@@ -197,6 +197,56 @@
     wall.position.y = 1.25;
     scene.add(wall);
 
+    // ---- HQ outpost: stash crates, workshop bench, infirmary tent, flag, floating labels ----------
+    var hqGroup = null;
+    function label(text, color) {
+      var c = root.document.createElement('canvas');
+      c.width = 256;
+      c.height = 64;
+      var g2 = c.getContext('2d');
+      g2.fillStyle = 'rgba(10,20,14,0.7)';
+      g2.fillRect(0, 8, 256, 48);
+      g2.fillStyle = color;
+      g2.font = 'bold 30px system-ui, sans-serif';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.fillText(text, 128, 33);
+      var sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false }));
+      sp.scale.set(3.2, 0.8, 1);
+      return sp;
+    }
+    function buildHq(hq) {
+      var g = new T.Group();
+      var mods = A.dataApi.balance().base.modules;
+      var white = flat(0xe8e4da), red = flat(0xc0392b), green = flat(0x3ddc84), tarp = flat(0x3f6b4a);
+      function at(id) { var m = mods[id]; var x = hq.x + m.x, z = hq.z + m.z; return { x: x, z: z, y: groundY(x, z) }; }
+      var s = at('stash');
+      part(g, geo.box, mats.wood, s.x - 0.6, s.y + 0.45, s.z, 1.1, 0.9, 1.1);
+      part(g, geo.box, mats.woodDark, s.x + 0.7, s.y + 0.4, s.z + 0.3, 1.0, 0.8, 0.9);
+      part(g, geo.box, mats.wood, s.x - 0.1, s.y + 1.2, s.z + 0.1, 0.9, 0.6, 0.9);
+      part(g, geo.box, tarp, s.x, s.y + 0.03, s.z, 3, 0.06, 2.4);
+      var w = at('workshop');
+      part(g, geo.box, mats.woodDark, w.x, w.y + 0.9, w.z, 2.4, 0.12, 1.1);
+      for (var i = 0; i < 4; i++) part(g, geo.box, mats.wood, w.x + (i < 2 ? -1.05 : 1.05), w.y + 0.42, w.z + (i % 2 ? -0.45 : 0.45), 0.12, 0.84, 0.12);
+      part(g, geo.box, mats.metal, w.x - 0.6, w.y + 1.08, w.z, 0.35, 0.25, 0.3);
+      part(g, geo.box, mats.metal, w.x + 0.5, w.y + 1.0, w.z - 0.2, 0.7, 0.08, 0.15);
+      for (var k = 0; k < 2; k++) part(g, geo.box, mats.wood, w.x + (k ? 1.4 : -1.4), w.y + 1.3, w.z - 0.7, 0.12, 2.6, 0.12);
+      part(g, geo.box, mats.roof, w.x, w.y + 2.6, w.z - 0.2, 3.2, 0.1, 1.8);
+      var f = at('infirmary');
+      part(g, geo.pyramid, white, f.x, f.y + 1.2, f.z, 3.2, 2.4, 3.2);
+      part(g, geo.box, red, f.x, f.y + 2.5, f.z, 0.7, 0.2, 0.2);
+      part(g, geo.box, red, f.x, f.y + 2.5, f.z, 0.2, 0.2, 0.7);
+      part(g, geo.box, red, f.x, f.y + 2.5, f.z, 0.2, 0.7, 0.2);
+      var cy = groundY(hq.x, hq.z);
+      part(g, geo.box, mats.metal, hq.x, cy + 2.5, hq.z, 0.1, 5, 0.1);
+      part(g, geo.box, green, hq.x + 0.55, cy + 4.6, hq.z, 1.0, 0.6, 0.04);
+      var tags = [['HQ', '#6fe3a0', hq.x, cy + 5.6, hq.z], ['STASH', '#f2c94c', s.x, s.y + 2.4, s.z],
+        ['WORKSHOP', '#f2c94c', w.x, w.y + 3.4, w.z], ['INFIRMARY', '#ff8a8a', f.x, f.y + 3.4, f.z]];
+      tags.forEach(function (t) { var sp = label(t[0], t[1]); sp.position.set(t[2], t[3], t[4]); g.add(sp); });
+      scene.add(g);
+      return g;
+    }
+
     var avatars = {};
     var crownGeo = new T.ConeGeometry(0.28, 0.5, 5);
     var crownMat = new T.MeshBasicMaterial({ color: 0xffd700 });
@@ -229,6 +279,7 @@
     var lastT = null;
 
     function render(state, vm) {
+      if (!hqGroup && state.base && worldSeed !== null) hqGroup = buildHq(state.base.hq);
       var t = now();
       var dt = lastT === null ? 1 / 60 : Math.min(0.1, (t - lastT) / 1000);
       lastT = t;
@@ -335,6 +386,20 @@
         v.loot.forEach(function (l) { ctx.fillStyle = '#f2c94c'; ctx.fillRect(sx(l.x) - 2, sz(l.z) - 2, 4, 4); });
         v.nests.forEach(function (n) { ctx.fillStyle = n.cured ? '#6fe3a0' : '#9b2fae'; ctx.beginPath(); ctx.arc(sx(n.x), sz(n.z), 1.2 * scale, 0, 7); ctx.fill(); });
       });
+      if (state.base) {
+        var mods = A.dataApi.balance().base.modules;
+        var MOD_COL = { stash: '#f2c94c', workshop: '#c98a4a', infirmary: '#f0f0f0' };
+        ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        Object.keys(mods).forEach(function (id) {
+          var mx = state.base.hq.x + mods[id].x, mz = state.base.hq.z + mods[id].z;
+          ctx.fillStyle = MOD_COL[id];
+          ctx.fillRect(sx(mx) - 1.2 * scale, sz(mz) - 1.2 * scale, 2.4 * scale, 2.4 * scale);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(id.toUpperCase(), sx(mx), sz(mz) - 1.6 * scale);
+        });
+        ctx.fillText('HQ', sx(state.base.hq.x), sz(state.base.hq.z) - 4);
+      }
       var R = state.world.haven.radius;
       ctx.lineWidth = 3;
       ctx.strokeStyle = vm.active && vm.active.banner === 'SAFE' ? SAFE_COLOR : EXPOSED_COLOR;
@@ -350,6 +415,9 @@
           if (h.fsm === 'administering' || h.fsm === 'stabilizing') {
             ctx.strokeStyle = h.fsm === 'administering' ? '#4fe3e3' : '#6fe3a0'; ctx.lineWidth = 3;
             ctx.beginPath(); ctx.arc(sx(h.x), sz(h.z), 1.4 * scale, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * h.progress); ctx.stroke();
+          } else if (h.appeal !== null && h.appeal !== undefined) {
+            ctx.strokeStyle = '#f2c94c'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(sx(h.x), sz(h.z), 1.4 * scale, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, h.appeal)); ctx.stroke();
           }
         });
         combat.swarm.forEach(function (u) {

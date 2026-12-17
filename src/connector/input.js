@@ -11,6 +11,7 @@
 
   // opts.pointerLocked() -> true while mouse movement should turn the camera.
   // opts.canFire() -> true when a left click should fire (locked, or no pointer lock available).
+  // opts.onInventory() / opts.onMenu(): view-side panel toggles for I and Esc (no command).
   function create(target, session, notify, opts) {
     var o = opts || {};
     var pointerLocked = o.pointerLocked || function () { return false; };
@@ -144,6 +145,14 @@
         }
         case 'Fire':
           session.send(id, 'fire', {});
+          return true;
+        case 'KeyI':
+          if (!o.onInventory) return false;
+          o.onInventory();
+          return true;
+        case 'Escape':
+          if (!o.onMenu) return false;
+          o.onMenu();
           return true;
         default:
           return false;

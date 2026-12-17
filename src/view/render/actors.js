@@ -139,11 +139,13 @@
         var op = 1 - rec.fade;
         o.skin.opacity = o.cloth.opacity = op;
       }
-      var showRing = rec.fsm === 'administering' || rec.fsm === 'stabilizing';
+      var appeal = rec.appeal !== null && rec.appeal !== undefined;
+      var showRing = rec.fsm === 'administering' || rec.fsm === 'stabilizing' || appeal;
       o.ring.visible = showRing;
       if (showRing) {
         o.ring.position.set(rec.x, Math.max(rec.y, ground(rec.x, rec.z)) + 0.12, rec.z);
-        setArc(o, Math.max(0.02, rec.progress));
+        setArc(o, Math.max(0.02, appeal ? rec.appeal : rec.progress));
+        if (appeal) { o.arcMat.color.setHex(0xf2c94c); o.arcMat.opacity = 0.95; return; }
         if (rec.fsm === 'administering') o.arcMat.color.setHex(0x4fe3e3);
         else o.arcMat.color.setRGB(1 - rec.vitals * 0.7, 0.35 + 0.6 * rec.vitals, 0.35 + 0.2 * rec.vitals);
         o.arcMat.opacity = rec.fsm === 'stabilizing' && rec.vitals < 0.35 ? 0.6 + 0.4 * Math.sin(clock * 16) : 0.95;

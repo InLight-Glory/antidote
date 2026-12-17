@@ -29,18 +29,31 @@
       var R = A.dataApi.balance().restore;
       var admin = {};
       var ps = A.session.players.list(state);
+      var adminSec = A.combat.restore.administerSec(state);
       for (var i = 0; i < ps.length; i++) {
-        if (ps[i].administering) admin[ps[i].administering.hostId] = ps[i].administering.t / R.administerSec;
+        if (ps[i].administering) admin[ps[i].administering.hostId] = ps[i].administering.t / adminSec;
+      }
+      var appeal = {};
+      var b = state.base;
+      if (b) for (var e = 0; e < b.escorts.length; e++) if (b.escorts[e].fsm === 'appealing') appeal[b.escorts[e].hostId] = b.escorts[e].appealProgress;
+      var hosts = cs.hosts.map(function (h) {
+        return {
+          id: h.id, kind: h.kind, x: h.x, y: h.y, z: h.z, yaw: h.yaw, fsm: h.fsm,
+          progress: h.fsm === 'stabilizing' ? Math.min(1, h.phaseTimer / R.stabilizeSec) : (admin[h.id] || 0),
+          vitals: h.hp / h.maxHp, darts: h.stunDarts / h.stunNeeded,
+          fade: h.fsm === 'lost' ? Math.min(1, h.phaseTimer / R.lostLingerSec) : 0,
+          appeal: appeal[h.id] === undefined ? null : appeal[h.id]
+        };
+      });
+      // Survivors at the HQ draw like restored hosts.
+      if (b) {
+        for (var s = 0; s < b.survivors.length; s++) {
+          var sv = b.survivors[s];
+          hosts.push({ id: sv.id, kind: sv.kindWas, x: sv.x, y: sv.y, z: sv.z, yaw: sv.yaw, fsm: 'restored', progress: 0, vitals: 1, darts: 0, fade: 0, appeal: null, survivor: true });
+        }
       }
       return {
-        hosts: cs.hosts.map(function (h) {
-          return {
-            id: h.id, kind: h.kind, x: h.x, y: h.y, z: h.z, yaw: h.yaw, fsm: h.fsm,
-            progress: h.fsm === 'stabilizing' ? Math.min(1, h.phaseTimer / R.stabilizeSec) : (admin[h.id] || 0),
-            vitals: h.hp / h.maxHp, darts: h.stunDarts / h.stunNeeded,
-            fade: h.fsm === 'lost' ? Math.min(1, h.phaseTimer / R.lostLingerSec) : 0
-          };
-        }),
+        hosts: hosts,
         swarm: cs.swarm.map(function (u) {
           return { id: u.id, kind: u.kind, x: u.x, y: u.y, z: u.z, yaw: u.yaw, fsm: u.fsm, hp: u.hp / u.maxHp };
         }),
