@@ -1,6 +1,6 @@
 # ANTIDOTE - Iceberg (architecture L1-L4)
 
-Project: **antidote2**. Status: **S2 / M2 BUILT**; **S3 / M3 in progress** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
+Project: **antidote2**. Status: **S3 / M3 BUILT** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
 Rules: `docs/STANDARDS.md`. Stages: `docs/STAGES.md`. Design summary: `docs/ANTIDOTE_OVERHAUL_SUMMARY.md`.
 
 ---
@@ -20,7 +20,7 @@ View  ->  Connector  ->  [Transport]  ->  Engine (session host)  ->  Data
 
 | Layer | Responsibility | May use |
 |-------|----------------|---------|
-| Data | Balance numbers, items, perks (`data/*.json`), mirrored to `*.json.js` for `file://` | - |
+| Data | Balance numbers, items, perks, recipes (`data/*.json`), mirrored to `*.json.js` for `file://` | - |
 | Engine | All rules and JSON state: RNG, clock, commands, players/leader/permissions, world chunks, host | `globalThis.ANTIDOTE` only |
 | Net | Transport between connectors and the host. `LocalTransport` now, `NetTransport` (WebSocket) in M10 | engine via host API |
 | Connector | Input -> commands, snapshot -> view-models, chunk regeneration from the seed, boot | engine read helpers, transport, DOM event targets handed in |
@@ -28,23 +28,25 @@ View  ->  Connector  ->  [Transport]  ->  Engine (session host)  ->  Data
 
 Engine subsystems: **core** (rng, events, ids, data, clock, commands, host), **session** (players,
 permissions, commandset), **world** (chunks, collision, weather), **combat** (noise, senses, weapons, hosts,
-swarm, restore; M2). Later stages add zones, base, survivors, rpg.
+swarm, restore; M2), **base** (outpost, inventory, craft, appeal, survivors; M3). Later stages add zones,
+TD, RTS orders, rpg.
 
 ## L3 - Module map and data flow
 
 ```
-data/                     balance.json items.json perks.json  (+ GENERATED *.json.js, _hash.json.js)
+data/                     balance.json items.json perks.json recipes.json  (+ GENERATED *.json.js, _hash.json.js)
 src/manifest.json         load order (groups: data, engine, net, connector, view, boot)
 src/engine/core/          rng events ids data clock commands host
 src/engine/session/       players permissions commandset
 src/engine/world/         chunks collision weather
 src/engine/combat/        combat noise senses weapons hosts swarm restore
+src/engine/base/          outpost inventory craft appeal survivors base
 src/net/                  LocalTransport
-src/connector/            dataConnector sessionConnector input worldConnector hudConnector app
+src/connector/            dataConnector sessionConnector input worldConnector hudConnector saveConnector app
 src/view/render/          cameraRig weatherFx actors renderer
-src/view/ui/              hud title harness.css
+src/view/ui/              hud panels title harness.css
 tools/                    load-engine sync-data make-golden-rng
-tests/                    lib run engine/m0.test.js engine/m1.test.js engine/m2.test.js golden/rng.json
+tests/                    lib run engine/m0.test.js engine/m1.test.js engine/m2.test.js engine/m3.test.js golden/rng.json
 index.html                thin shell: data mirrors, then manifest scripts
 archive/fps_v1_2026-12-17 previous build, byte-identical
 ```
@@ -63,11 +65,12 @@ Input flow: key event -> `connector/input` -> `session.send(playerId, type, payl
 | Connector | Reads | Writes / calls | View partner |
 |-----------|-------|----------------|--------------|
 | dataConnector | `ANTIDOTE.data`, `_hash` | logs `[Connector:data]` on missing mirrors | title (error text) |
-| sessionConnector | transport snapshots | `host` + `LocalTransport` creation, joins, `sendCommand` with per-player `seq` | - |
-| input | key events, pointer-locked mouse deltas and buttons (targets from app) | `input` (one per frame via `flush`, carries look deltas and `aim`), `setView`, `setMode`, `passLeadership`, `interact`, `markPoi`, `fire`, `reload`, `setWeapon`, `useGadget`, `setGadget`, `administer` commands; Tab active player | hud toasts |
+| sessionConnector | transport snapshots | `host` + `LocalTransport` creation (new or `fromState`), joins / re-attach, `sendCommand` with per-player `seq`, `saveState` | - |
+| saveConnector | `localStorage` (`antidote2.m3.save`) | encode/decode save payloads around `host.getState()` | title (Continue), panels (Esc menu) |
+| input | key events, pointer-locked mouse deltas and buttons (targets from app) | `input` (one per frame via `flush`, carries look deltas and `aim`), `setView`, `setMode`, `passLeadership`, `interact`, `markPoi`, `fire`, `reload`, `setWeapon`, `useGadget`, `setGadget`, `administer` commands; Tab active player; I inventory, Esc menu (to app) | hud toasts |
 | worldConnector | `state.world.loaded`, `chunkState`, `worldSeed`, `state.combat` | `generateChunk` + `applyChunkState`, `collision.solidsForSpec`, renderer add/remove, `syncCombat(combatView)` | renderer (actors) |
-| hudConnector | snapshot state | view-model (+ view, grounded, vaulting, weather, `combat`), toast text | hud, renderer |
-| app | everything above | boot, frame loop, pointer lock on viewport click in Field, `ANTIDOTE.app` debug handle | all |
+| hudConnector | snapshot state | view-model (+ view, grounded, vaulting, weather, `combat`, `base`), toast text | hud, panels, renderer |
+| app | everything above | boot (`?load=1` continues the save), frame loop, pointer lock on viewport click in Field (not while a panel is open), panel actions -> `invMove` / `craft` / save / load, `ANTIDOTE.app` debug handle | all |
 
 ## L4 - M0 as-built
 
@@ -431,116 +434,179 @@ restock. All 34 tests (T01-T34) pass.
   inside the Haven.
 - Old `index.php` root files are not retired yet.
 
-## L4 - M3 planned (Outpost & escort)
+## L4 - M3 as-built
 
-Goal: turn restored hosts into survivors at an HQ outpost. Escort them home, run an
-**appeal** so they choose to stay, unlock a **perk**, use a **6x4 grid backpack** +
-**outpost stash**, **craft** basic ammo/gadgets at the Workshop, and **save/load**
-the JSON session (connector persists; engine stays pure).
+Goal: turn restored hosts into survivors at an HQ outpost. Escort them home, run an **appeal** so they
+choose to stay, gain a **perk**, use a **6x4 grid backpack** + **outpost stash**, **craft** basic ammo and
+gadgets at the Workshop, and **save/load** the JSON session (the connector persists; the engine stays pure).
+One HQ, always established at the Haven when a session starts. Zone capture, the multi-outpost network and
+TD walls stay M4-M5.
 
-Zone capture / multi-outpost network / TD walls stay M4–M5. M3 has **one HQ** at the
-Haven (always established when a session starts).
+Built as planned with these deviations:
+- Escort/appeal state lives in `state.base.escorts` (one record per patient); the host **body** stays in
+  `state.combat.hosts` with fsm `restored` until it joins or leaves, so the M2 follow/collision code and
+  T29 keep working. On joining, the body is removed and a `survivor` record is added.
+- The appeal formula gained two penalties (patient hurt while stabilizing, escort interrupted), because the
+  planned formula never drops below 0.55 and so could never fail.
+- No `appealChoice` command: the appeal resolves automatically when progress reaches 1. No quick slots:
+  the M2 belt (`p.mag`, `p.ammo`, `p.items`) stays the live loadout and the backpack feeds it on demand.
+- Load from the Esc menu reloads the page with `?load=1` (a fresh host is built from the save at boot).
 
-### State additions
+### Engine state additions (plain JSON)
 
 ```
 state.base = {
-  hq: { x:0, z:0, radius, tier:1, modules: {stash:true, workshop:true, infirmary:true} },
-  stash: { grid: [cell|null x W*H], w:8, h:6 },   // larger than backpack
+  hq: { x, z, radius, tier: 1, modules: { stash: true, workshop: true, infirmary: true } },  // = Haven
+  stash: grid (8 x 6),                     // starts with balance.base.startStash
+  stockpile: { scrap, wood, metal, components, food, water },   // survivor yields
+  escorts: [escort],
   survivors: [survivor],
-  stockpile: { scrap, wood, metal, components, food, water }  // quick resource counts
+  stats: { joined, left }
 }
-survivor = { id, name, kindWas, trait, role, morale, loyalty, perkId|null,
-             x,z,y, yaw, fsm: escorting|appealing|idle|working,
-             escortPlayerId|null, appealProgress, joinedTick }
-player += {
-  inv: { w:6, h:4, grid: [cell|null x 24], quick: [itemId|null x 5] },
-  nearStash: bool, nearWorkshop: bool
-}
-cell = { itemId, qty } | null
-state.meta = { saveVersion: 1 }  // for fromState migration notes
+grid   = { w, h, grid: [cell|null x w*h] }      cell = { itemId, qty }
+escort = { hostId, kind, rescuerId, fsm: stabilizing|escorting|waiting|appealing|leaving,
+           minVitals, stimAssist, interrupted, appealProgress, t, score }
+survivor = { id: sv_N, hostId, name, kindWas, trait, role, morale, loyalty, perkId,
+             x, y, z, yaw, fsm: idle|working, postX, postZ, joinedTick, yieldTimer }
+player += { inv: grid (6 x 4), nearStash, nearWorkshop }
+state.meta = { saveVersion: 1 }
 ```
 
-Host `restored` transitions: on restore, host becomes escorting survivor-candidate
-(still in combat.hosts OR moved to base.pendingEscorts). Arriving within HQ radius
-starts `appealing`. Appeal succeeds → `base.survivors` + perk; fails → leaves map.
+`host.createInitialState` calls `base.core.createState`. `host.createHost({fromState})` runs
+`combat.core.migrate` then `base.core.migrate`: an M2 state (no `base`, no `meta`, no backpacks) gets an HQ
+with its starting stash, empty escorts/survivors and empty backpacks; an M3 state is taken as is.
 
-### Modules (new)
+### Modules (`src/engine/base/`, manifest order after `combat/restore.js`)
 
-| File | Role |
-|------|------|
-| `src/engine/base/outpost.js` | HQ create, inRadius, module flags, heal/resupply hooks |
-| `src/engine/base/inventory.js` | grid pack/unpack, stack merge, transfer player↔stash, validate |
-| `src/engine/base/craft.js` | recipes from data; craft if workshop + ingredients |
-| `src/engine/base/appeal.js` | appeal formula (compassion stats, howler/brute mods, morale) |
-| `src/engine/base/survivors.js` | escort follow to HQ, idle at base, perk list apply |
-| `src/engine/base/base.js` | tick glue; export API on ANTIDOTE.base |
-| `data/recipes.json` (+ mirror) | craft recipes |
-| `data/perks.json` | already exists — wire real perk effects lightly |
+| File | API | Notes |
+|------|-----|-------|
+| outpost.js | `A.base.outpost`: `createHq`, `inHq`, `modulePos`, `near(state, p, module)`, `healMul`, `refreshPlayer` | module offsets from `balance.base.modules` (stash -6,-7; workshop 6,-7; infirmary 0,9), range `moduleRange` 3 m |
+| inventory.js | `A.base.inventory`: `createGrid`, `count`, `totals`, `spaceFor`, `add`, `remove`, `move`, `validate`, `available`, `ensureBelt`, `invMove`, `validateMove` | `add` merges into stacks (`items.json` `stack`) then fills empty cells and returns the leftover; `move` = move / merge / split (`qty`) / swap, `indexTo -1` = auto |
+| craft.js | `A.base.craft`: `ids`, `have`, `missing`, `craft(state, p, id)` | ingredients from backpack, then stash, then stockpile; output into the backpack, overflow to the stash; all-or-nothing |
+| appeal.js | `A.base.appeal.score(state, escort)` -> `{score, stay, parts}` | formula below |
+| survivors.js | `A.base.survivors`: `onEvents`, `moveRestored`, `stepEscorts`, `stepSurvivors`, `activePerks`, `perkMul`, `perkBonus`, `pickPerk` | escort FSM, survivors, perks |
+| base.js | `A.base.core`: `createState`, `equipPlayer`, `migrate`, `rollLoot`, `onInteract`, `step`, `SAVE_VERSION` | tick glue, loot -> backpack, M2 migration |
 
-### Commands (not leaderOnly unless noted)
+New data: `data/recipes.json` (+ mirror), `balance.base` section, `perks.json` `byKind`. `dataApi.recipes()`
+and `dataApi.recipe(id)` added.
 
-- `invMove` {from, to, indexFrom, indexTo} — backpack slots / quick / stash when in range
-- `craft` {recipeId} — requires nearWorkshop + ingredients
-- `appealChoice` optional UI confirm — or auto-resolve when progress hits 1
-- `openPanel` is view-only; engine only cares about transfers/craft
-- Save/load: **connector** calls `host.getState()` / `createHost({fromState})`; View writes
-  `localStorage` key `antidote2.m3.save` (never in engine)
+Other engine changes: `players.add` also equips the backpack; `combat.hosts` hands restored hosts to
+`survivors.moveRestored` and no longer sends restored hosts inside the HQ away (`host_departed`); reload,
+fire and gadgets pull from the backpack onto the belt (`inventory.ensureBelt`); the Haven heal is x3 at the
+infirmary; `restore.administerSec(state)` and sprint noise read perk multipliers; `interact` on a loot crate
+puts the rolled items into the backpack.
 
-### Appeal formula (deterministic)
+### Tick order
+
+`host.tick`: commands -> movement -> weather -> `combat.core.step` -> **`base.core.step(state, dt,
+events so far)`** -> streaming. `base.core.step`: refresh `nearStash`/`nearWorkshop` -> `survivors.onEvents`
+(this tick's combat events) -> `stepEscorts` -> `stepSurvivors`.
+
+### Escort -> appeal -> survivor
+
+1. `stabilize_start` creates the escort record (`stabilizing`); it tracks the patient's lowest vitals and
+   whether a stim was used by the rescuer or within `stimAssistDist` (12 m).
+2. `host_restored` -> `escorting` (`escort_start`): the host follows its rescuer (M2 follow).
+3. Rescuer overwhelmed outside the HQ -> `waiting` (`escort_waiting`, `interrupted = true`); any player
+   within `waitResumeDist` (8 m) picks it up again (`escort_resumed`, becomes the rescuer).
+4. Host inside the HQ radius (= Haven, 18 m) -> `appealing` (`appeal_start`): walks to the HQ centre
+   (stops at 6 m); progress += dt / `appeal.sec` (4 s) only while a living player inside the HQ is within
+   `playerDist` (16 m).
+5. Progress 1 -> score. Stay: `survivor_joined {name, role, perkId, score}`, host body removed, survivor
+   walks to its post (ring of radius 11 around the HQ, golden-angle spacing) and then `working`: +1 of its
+   role's resource to the stockpile every `yieldSec` (120 s, `survivor_yield`). Roles: drifter scavenger
+   (scrap), howler forager (food), brute hauler (metal). Fail: `appeal_failed {score}`, `leaving` (walks
+   away from the HQ), removed after `leaveSec` (6 s, `survivor_left`).
+6. `host_lost` drops the record.
+
+### Appeal formula (deterministic, `balance.base.appeal`)
 
 ```
-score = 0.55
-  + 0.15 if player restored this host (always)
-  + 0.10 if hostsHealedThisSession >= 2
-  + 0.10 if stim used during stabilize (track flag)
-  - 0.15 if howler / -0.05 brute difficulty
-  + perk noise from host id hash in [0, 0.1)
-stay = score >= 0.5
+score = 0.55                                   base
+      + 0.15                                   rescued (every appealing host was restored by a player)
+      + 0.10 if combat.stats.restored >= 2     healed
+      + 0.10 if stimAssist                     stim
+      + kindMod (drifter 0, howler -0.15, brute -0.05)
+      - 0.30 x (1 - minVitals)                 hurt while stabilizing
+      - 0.10 if interrupted                    rescuer overwhelmed during the escort
+      + roll(worldSeed|hostId|appeal) x 0.10   noise in [0, 0.1)
+each part rounded to 1e-6; stay = score >= 0.5
 ```
 
-Duration ~4 s standing in HQ radius with player nearby; progress ticks up.
+### Perks (team-wide while the survivor lives at the HQ)
 
-### Crafting (minimal recipes)
+On joining, a survivor gets a perk from `perks.byKind[kind]` (hashed start index, preferring a perk the HQ
+does not have yet). Wired effects: **Field Medic** `cure_time_mult` 0.85 (administer 2.5 s -> 2.125 s),
+**Light Step** `noise_mult` 0.85 (sprint noise radius), **Scavenger** `loot_roll_bonus` +1 (first loot item).
+`steady_hands` and `night_owl` exist in data but are not assigned yet.
 
-- `craft_tranq_pack`: 2 scrap + 1 components → 6 tranq_dart
-- `craft_flare`: 1 scrap + 1 wood → 1 flare
-- `craft_stim`: 1 food + 1 components → 1 stim
-- `craft_purge`: 2 metal + 1 components → 2 purge_canister
+### Crafting (`data/recipes.json`, module `workshop`)
 
-### Escort
+| Recipe | In | Out |
+|--------|----|-----|
+| craft_tranq_pack | 2 scrap + 1 components | 6 tranq_dart |
+| craft_flare | 1 scrap + 1 wood | 1 flare |
+| craft_stim | 1 food + 1 components | 1 stim |
+| craft_purge | 2 metal + 1 components | 2 purge_canister |
 
-Restored hosts follow rescuer (already M2) until `inHqRadius`; then appealing.
-If player dies / overwhelmed mid-escort: candidate waits at last pos (or lost if far).
+Starting stash: scrap 6, wood 3, metal 4, components 4, food 2. Loot crates roll `lootRolls` (2) rows of
+their loot table into the backpack (what does not fit is reported as `lost`). The free M2 Haven restock is
+kept.
 
-### Perks (light)
+### Commands (none leaderOnly, Field mode)
 
-On join, assign perk from `data/perks.json` by kind; apply simple modifiers already
-readable by combat (e.g. +ammo capacity, quieter sprint, faster administer — pick 3).
+- `invMove {from: inv|stash, indexFrom, to: inv|stash, indexTo?, qty?}` -> `inv_moved`; anything touching the
+  stash needs `nearStash` (`not_near_stash`); `bad_slot`, `empty_slot`, `stack_full`, `bad_payload`.
+- `craft {recipeId}` -> `crafted {recipeId, itemId, qty, toStash}`; `unknown_recipe`, `not_near_workshop`,
+  `missing_ingredients`, `no_space`.
 
-### Overwhelmed update
+New events: `escort_start, escort_waiting, escort_resumed, appeal_start, survivor_joined, appeal_failed,
+survivor_left, survivor_yield, inv_moved, crafted`; `loot_taken` gains `{items, lost}`.
 
-Wake at HQ (Haven) as now; stash/inventory persist; escort candidates outside HQ may be lost.
+### Save / load (connector only)
 
-### View / HUD
+- `src/connector/saveConnector.js`: `A.connector.save.create(storage)` -> `{has, info, save(state, meta),
+  load, clear}`. Payload `{format: 'antidote2.save', saveVersion: 1, savedAt, seedText, tick, day, survivors, state}` in localStorage key
+  **`antidote2.m3.save`**; `decode` rejects corrupt / foreign / newer-version / stateless payloads. The engine
+  never sees storage; `savedAt` comes from the app (`Date` is connector-side).
+- `sessionConnector` `{fromState}` builds the host from a saved state and re-attaches the local player(s)
+  with their command `seq` continued from `state.cmd.lastSeq`; `saveState()` returns `host.getState()`.
 
-- Tab (or I): toggle inventory grid; when in HQ stash pane split
-- Craft panel when near workshop (list recipes + Craft button / key)
-- Survivor count + last perk toast on successful appeal
-- Save/Load buttons on title screen + Esc pause menu (solo/couch only if easy)
-- HQ marker ring already Haven — label "HQ"
+### Connector / view
 
-### Tests (T35+)
+- `input.js`: **I** toggles the inventory panel (Tab still cycles local players), **Esc** opens the menu
+  (or closes the inventory first).
+- `hudConnector`: `vm.base` (HQ, near modules, backpack/stash grids, belt, stockpile, recipes with
+  have/ok, escorts with appeal progress, survivors, perks, stats) + M3 toasts. `worldConnector` draws
+  survivors as restored hosts and passes appeal progress.
+- `view/ui/panels.js` (new): inventory panel (belt list, 6x4 backpack, 8x6 stash when at the stash,
+  stockpile, workshop recipes with Craft buttons when at the workshop). Click a stack then a slot to move /
+  merge / swap; Shift+click sends a stack to the other container. Esc menu: Resume / Save / Load / Quit to
+  title (pauses when the session may pause).
+- `hud.js`: escort / appeal cards with a progress bar, module prompt (WORKSHOP / STASH / INFIRMARY), survivor
+  count and active perks. `title.js`: **New game** + **Continue** (shows the save's tick/time, disabled
+  without a save). Renderer: HQ props (stash crates, workshop bench, infirmary tent, flag) with labels and a
+  gold appeal ring under appealing hosts; canvas fallback draws module squares and the appeal arc.
 
-- T35 HQ exists at origin; inRadius true inside / false outside
-- T36 restored host escorts then appeals; stay adds survivor + perk
-- T37 appeal fail removes candidate (deterministic seed cases)
-- T38 inventory stack/merge; transfer to stash only in range
-- T39 craft consumes ingredients and grants output; fails if missing
-- T40 getState/fromState round-trip preserves inv, stash, survivors, combat
-- T41 connector-save shape: JSON.stringify state deep-equal after parse
-- Keep T01–T34 green; T12 still deterministic
+### Tests (`tests/engine/m3.test.js`)
 
-### Explicitly out of M3
+T35 HQ at the Haven, modules, `inHq`, starting stash, 6x4 backpack, infirmary heal x3 - T36 restored host
+escorts, appeals, stays: survivor + perk + post + stockpile yield - T37 appeal deterministic with parts; a
+badly hurt howler refuses and leaves; no player nearby = no progress - T38 stacks merge, move/split/swap,
+validate, stash transfer only at the stash - T39 craft at the workshop only, consumes ingredients (pack
+first, then stash/stockpile), refuses when missing or out of space; reload pulls darts from the pack - T40
+getState/fromState round trip state is identical, keeps backpacks, stash, survivors, combat and continues tick-identical; M2 states migrate - T41
+state JSON-clean, saveConnector round trip on a fake storage, identical ticks after a load - T42 Field Medic
+(128 ticks), Light Step sprint noise x0.85, Scavenger +1 loot; overwhelmed rescuer leaves the escort waiting
+until a player returns - T43 loot goes into the backpack; `invMove`/`craft` not leaderOnly; 3000-tick scripted
+replay deterministic. **43/43 tests pass** (T01-T43).
 
-Multi-zone beacons, TD placement, Map build queue, full RTS orders, RPG trees, lure gadget polish.
+### Known M3 gaps
+
+- No quick slots and no gadget wheel; the belt is the M2 kit and the backpack refills it.
+- `steady_hands` and `night_owl` perks are data only. Morale/loyalty/trait are recorded, not used.
+- Survivors only walk to a post and yield resources; no orders, no needs, no defence (M4-M6).
+- HQ modules are not solid and are not placed by the player; one HQ only.
+- Haven restock is still free (placeholder until the M4 economy); crafting is an alternative, not required.
+- Esc-menu Load reloads the page; pause only applies when `canPause` (solo / couch).
+- Old `index.php` root files are not retired yet.

@@ -315,10 +315,12 @@ PART F. ROADMAP (each milestone ends playable)
                 (V) + CameraRig; collisions, vault, fog, rain, procedural
                 low-poly trees/rocks/buildings.  (as-built: docs/iceberg.md
                 "L4 - M1 as-built"; tests T18-T24)
-  M2  [PLANNED] The Restore loop: hosts + senses AI, tranq/reload/aim, hold-E
+  M2  [BUILT]   The Restore loop: hosts + senses AI, tranq/reload/aim, hold-E
                 cure, swarm waves, baton, gadgets, stabilize, HUD + compass.
-  M3  [PLANNED] Outpost & escort: HQ, appeal, perks, stash + grid inventory,
-                crafting, saves.
+                (as-built: docs/iceberg.md "L4 - M2 as-built"; tests T25-T34)
+  M3  [BUILT]   Outpost & escort: HQ, appeal, perks, stash + grid inventory,
+                crafting, saves.  (as-built: docs/iceberg.md "L4 - M3
+                as-built"; tests T35-T43)
   M4  [PLANNED] Zones & the Map: zone grid, infestation/heat, beacon capture,
                 live top-down Map view with building placement, POI buildings.
   M5  [PLANNED] Base build + tower defense: isometric Defense view, walls/

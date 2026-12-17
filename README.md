@@ -1,6 +1,6 @@
 # antidote
 
-**Project: antidote2.** Status: FPR overhaul, stage S2 / milestone M2 **BUILT** (S0-S1 / M0-M1 before it).
+**Project: antidote2.** Status: FPR overhaul, stage S3 / milestone M3 **BUILT** (S0-S2 / M0-M2 before it).
 ANTIDOTE is being rebuilt in this folder as a First-Person Restorer (FPR). The
 current playable entry (`index.html`) is the first-person restore loop on the new
 pure, deterministic, multiplayer-ready engine. The previous antidote2 FPS
@@ -48,13 +48,33 @@ Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.m
   patient vitals, noise ring. Low-poly hosts (cyan when subdued) and insectoid swarm.
 - 10 more tests (T25-T34) for spawns, weapons, administer/stabilize, noise, overwhelmed, compass, determinism.
 
+## FPR M3 - what is built (Outpost & escort)
+
+- The Haven is now the **HQ** with three modules: Stash, Workshop and Infirmary (heals 3x faster), each
+  labelled in the world. Walk up to a module to see its prompt.
+- **Escort**: a restored host follows you. Bring it inside the HQ ring and stay nearby for 4 s while it
+  decides (gold ring + appeal bar). Most stay and become **survivors** with a name, a role and a **perk**
+  for the whole team: Field Medic (faster administer), Light Step (quieter sprint), Scavenger (+1 loot).
+  A patient that was badly hurt, or a howler, may refuse and walk away. If you are overwhelmed on the way,
+  the survivor waits where it stood until someone comes back for it. Survivors go to a post around the HQ
+  and add resources to the stockpile over time.
+- **Inventory** (I): 6x4 backpack grid; at the Stash an 8x6 stash grid. Click a stack and then a slot to
+  move, merge or swap; Shift+click sends a stack to the other side. Loot (F on a crate) goes into the
+  backpack; reloads and gadgets refill from it.
+- **Crafting** at the Workshop (I to open the panel): tranq pack (6 darts), flare, stim, purge canisters,
+  from scrap / wood / metal / components / food in the backpack, stash or stockpile.
+- **Save / load**: Esc opens the menu (Resume / Save / Load / Quit to title); the title screen has
+  **Continue**. One save slot in the browser's localStorage (`antidote2.m3.save`).
+- 9 more tests (T35-T43) for the HQ, escort/appeal, inventory, crafting, save round trip and M2 migration,
+  perks and determinism.
+
 ## Run tests (Node 18+, no npm install)
 
 ```bash
 node tools/sync-data.js            # regenerate data/*.json.js mirrors + data/_hash.json.js
 node tools/sync-data.js --check    # fails if mirrors are stale
 node tools/make-golden-rng.js      # only when intentionally changing the RNG
-node tests/run.js                  # T01-T34, must be ALL PASS
+node tests/run.js                  # T01-T43, must be ALL PASS
 node tests/run.js T12              # run tests whose name contains "T12"
 ```
 
@@ -65,11 +85,12 @@ python3 -m http.server 8777
 # open http://localhost:8777/   (or double-click index.html: file:// also works)
 ```
 
-Title screen: seed text, 1-4 local (couch) players, 0-3 simulated LAN players, difficulty.
+Title screen: seed text, 1-4 local (couch) players, 0-3 simulated LAN players, difficulty; **New game** or
+**Continue** (loads the save).
 URL flags: `?autostart=1` skips the title, `?seed=<text>` sets the seed (`antidote` starts in rain, `wet`
-starts dry), `?canvas=1` forces the canvas-2D fallback (used automatically when the Three.js CDN is unreachable).
+starts dry), `?load=1` continues the save, `?canvas=1` forces the canvas-2D fallback (used automatically when the Three.js CDN is unreachable).
 
-Click the 3D view in Field to capture the mouse (pointer lock); Esc releases it.
+Click the 3D view in Field to capture the mouse (pointer lock); Esc releases it (a second Esc opens the menu).
 
 | Key | Action |
 |-----|--------|
@@ -91,7 +112,9 @@ Click the 3D view in Field to capture the mouse (pointer lock); Esc releases it.
 | L | pass leadership |
 | M | Map view (everyone) |
 | B | Defense view (leader only; others are refused) |
-| F | interact: take loot / cure nest (M0 placeholder) |
+| F | interact: take loot into the backpack / cure nest (M0 placeholder) |
+| I | inventory: backpack, stash (at the Stash), crafting (at the Workshop) |
+| Esc | menu: resume / save / load / quit (closes the inventory first) |
 | P | mark a point of interest |
 
 Safe zone: the Haven ring (radius 18 m at the origin). In Map or Defense view you are invulnerable only
