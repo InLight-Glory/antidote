@@ -38,4 +38,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .hud-toast { background: rgba(0,0,0,0.65); padding: 5px 12px; border-radius: 6px; }
 .hud-toast.warn { border-left: 3px solid #ff8a3d; }
 .hud-toast.info { border-left: 3px solid #56a8f5; }
-.hud-help { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.45); padding: 6px 12px; border-radius: 8px; font-size: 12px; white-space: nowrap; }
+.hud-crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.85); box-shadow: 0 0 0 1px rgba(0,0,0,0.6); }
+.hud-status { position: absolute; top: 84px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+.hud-status .tag { font-size: 11px; padding: 2px 7px; }
+.tag.mode-field { background: #3d6b3a; }
+.tag.view { background: #5a4a8f; }
+.tag.act { background: #8f6b2d; }
+.tag.rain { background: #3a6f9a; }
+.hud-lockhint { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); background: rgba(0,0,0,0.55); padding: 6px 14px; border-radius: 8px; font-size: 13px; }
+.hud-help { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.45); padding: 6px 12px; border-radius: 8px; font-size: 12px; max-width: 92vw; text-align: center; }

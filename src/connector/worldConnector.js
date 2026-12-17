@@ -1,4 +1,5 @@
-/* ANTIDOTE connector: turns snapshot.world (loaded keys + chunkState) into renderer chunk calls.
+/* ANTIDOTE connector: turns snapshot.world (loaded keys + chunkState) into renderer chunk calls
+   (view + {worldSeed, solids}).
    Chunks are regenerated from the seed on the client, exactly as LAN clients will (M10). */
 (function (root) {
   'use strict';
@@ -13,6 +14,12 @@
       var p = A.ids.parseChunkKey(key);
       var spec = C.generateChunk(state.worldSeed, p.cx, p.cz, C.genOpts(state));
       return C.applyChunkState(spec, state.world.chunkState[key]);
+    }
+
+    // Derived per chunk: the seed (exact terrain heights) and the colliders the camera rig avoids.
+    function add(state, key) {
+      var view = build(state, key);
+      renderer.addChunk(key, view, { worldSeed: state.worldSeed, solids: A.world.collision.solidsForSpec(view, state.worldSeed) });
     }
 
     function sync(state) {
@@ -31,11 +38,11 @@
         keep[key] = true;
         var cs = JSON.stringify(state.world.chunkState[key] || null);
         if (shown[key] === undefined) {
-          renderer.addChunk(key, build(state, key));
+          add(state, key);
           shown[key] = cs;
         } else if (shown[key] !== cs) {
           renderer.removeChunk(key);
-          renderer.addChunk(key, build(state, key));
+          add(state, key);
           shown[key] = cs;
         }
       }

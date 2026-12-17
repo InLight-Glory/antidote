@@ -11,7 +11,21 @@
     var renderer = A.view.renderer.create(viewport, { forceCanvas: /[?&]canvas=1/.test(root.location.search) });
     var world = A.connector.world.create(renderer);
     var hud = A.view.hud.create(ui, renderer.kind);
-    var input = A.connector.input.create(root, session, hud.toast);
+    var canLock = renderer.kind === 'three' && !!viewport.requestPointerLock;
+    function locked() { return canLock && doc.pointerLockElement === viewport; }
+    var input = A.connector.input.create(root, session, hud.toast, { pointerLocked: locked });
+
+    function activeMode() {
+      var snap = session.snapshot();
+      var p = snap && A.session.players.byId(snap.state, session.activeId());
+      return p ? p.mode : null;
+    }
+
+    // Mouse look only in Field; Map/Defense give the cursor back.
+    viewport.addEventListener('click', function () {
+      if (canLock && !locked() && activeMode() === 'field') viewport.requestPointerLock();
+    });
+    doc.addEventListener('pointerlockerror', function () { console.error('[Connector:app] pointer lock refused'); });
 
     session.onEvent(function (e) {
       var snap = session.snapshot();
@@ -29,12 +43,14 @@
     function frame(t) {
       var dt = last === null ? 1 / 60 : Math.min(0.1, (t - last) / 1000);
       last = t;
+      input.flush();
       session.update(dt);
       var snap = session.snapshot();
       if (snap) {
+        if (locked() && activeMode() !== 'field') doc.exitPointerLock();
         world.sync(snap.state);
         var vm = A.connector.hud.build(snap.state, session);
-        hud.update(vm);
+        hud.update(vm, { pointerLocked: locked(), canLock: canLock });
         renderer.render(snap.state, vm);
       }
       frames++;
@@ -56,7 +72,8 @@
     var check = A.connector.data.verify();
     var ui = root.document.getElementById('ui');
     var params = root.location.search;
-    var title = A.view.title.show(ui, start, check.ok ? null : check.problems);
+    var seed = /[?&]seed=([^&]*)/.exec(params);
+    var title = A.view.title.show(ui, start, check.ok ? null : check.problems, { seed: seed ? decodeURIComponent(seed[1].replace(/\+/g, ' ')) : null });
     if (/[?&]autostart=1/.test(params)) title.start();
   }
 

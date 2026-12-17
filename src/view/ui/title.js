@@ -3,13 +3,14 @@
   'use strict';
   var A = root.ANTIDOTE = root.ANTIDOTE || {};
 
-  function show(parent, onStart, problems) {
+  function show(parent, onStart, problems, defaults) {
     var doc = root.document;
+    var d = defaults || {};
     var wrap = doc.createElement('div');
     wrap.className = 'title';
     wrap.innerHTML =
       '<div class="title-card">' +
-      '<h1>ANTIDOTE</h1><div class="sub">First-Person Restorer &middot; M0 foundation harness</div>' +
+      '<h1>ANTIDOTE</h1><div class="sub">First-Person Restorer &middot; M1 walking sim</div>' +
       '<label>World seed <input id="t-seed" value="antidote" maxlength="64"></label>' +
       '<label>Local players (couch) <select id="t-local"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>' +
       '<label>Simulated LAN players <select id="t-remote"><option selected>0</option><option>1</option><option>2</option><option>3</option></select></label>' +
@@ -20,6 +21,7 @@
       '</div>';
     parent.appendChild(wrap);
     var $ = function (id) { return doc.getElementById(id); };
+    if (d.seed != null) $('t-seed').value = String(d.seed).slice(0, 64);
     var max = A.dataApi.bal('session.maxPlayers');
 
     function clamp() {

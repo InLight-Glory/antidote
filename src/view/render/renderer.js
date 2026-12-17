@@ -1,5 +1,5 @@
-/* ANTIDOTE view: throw-away M0 harness renderer. Three.js (global THREE, r128) when available,
-   otherwise a canvas-2D top-down map. Replaced by the CameraRig renderer in M1. */
+/* ANTIDOTE view: world renderer. Three.js (global THREE, r128) with the CameraRig and rain when
+   available, otherwise a canvas-2D top-down map. Draws chunk views handed in by worldConnector. */
 (function (root) {
   'use strict';
   var A = root.ANTIDOTE = root.ANTIDOTE || {};
@@ -7,19 +7,10 @@
   var SAFE_COLOR = '#3ddc84';
   var EXPOSED_COLOR = '#ff4d4d';
 
-  function heightAt(view, x, z) {
-    var L = view.heights.length - 1;
-    var fx = (x - view.cx * view.size) / view.size * L;
-    var fz = (z - view.cz * view.size) / view.size * L;
-    var ix = Math.max(0, Math.min(L - 1, Math.floor(fx)));
-    var iz = Math.max(0, Math.min(L - 1, Math.floor(fz)));
-    var tx = Math.max(0, Math.min(1, fx - ix));
-    var tz = Math.max(0, Math.min(1, fz - iz));
-    var h = view.heights;
-    var a = h[iz][ix] * (1 - tx) + h[iz][ix + 1] * tx;
-    var b = h[iz + 1][ix] * (1 - tx) + h[iz + 1][ix + 1] * tx;
-    return a * (1 - tz) + b * tz;
-  }
+  function now() { return root.performance && root.performance.now ? root.performance.now() : 0; }
+
+  // Stable per-entity variation (rotation, tint) from its id.
+  function vary(id) { return (A.rng.hashSeed(id) % 1000) / 1000; }
 
   function createThree(container) {
     var T = root.THREE;
@@ -27,42 +18,114 @@
     renderer.setPixelRatio(Math.min(2, root.devicePixelRatio || 1));
     container.appendChild(renderer.domElement);
     var scene = new T.Scene();
-    scene.fog = new T.Fog(0x9fb7c9, 60, 170);
-    var camera = new T.PerspectiveCamera(60, 1, 0.1, 600);
+    scene.fog = new T.Fog(0x9fb7c9, 40, 140);
+    var camera = new T.PerspectiveCamera(75, 1, 0.1, 600);
     var hemi = new T.HemisphereLight(0xdfefff, 0x4a5a3a, 0.9);
     scene.add(hemi);
     var sun = new T.DirectionalLight(0xffffff, 0.8);
     sun.position.set(60, 100, 40);
     scene.add(sun);
 
-    // r128 Lambert ignores flatShading; Phong with no shininess gives the faceted look.
-    function flat(color) { return new T.MeshPhongMaterial({ color: color, flatShading: true, shininess: 0 }); }
+    // r128 Lambert ignores flatShading, so Phong with a black specular gives the faceted look.
+    // shininess must stay > 0: pow(dotNH, 0) is undefined in GLSL and renders black on some GPUs.
+    function flat(color) { return new T.MeshPhongMaterial({ color: color, flatShading: true, shininess: 1, specular: 0x000000 }); }
 
     var mats = {
       pine: flat(0x2f6b3a),
+      pineDark: flat(0x285c32),
       oak: flat(0x4f8a3c),
+      oakLight: flat(0x5e9a46),
       trunk: flat(0x6b4a2f),
       rock: flat(0x8a8f96),
+      rockDark: flat(0x767b82),
       nest: flat(0x9b2fae),
       nestCured: flat(0x6fe3a0),
       loot: flat(0xf2c94c),
-      poi: flat(0xb08968)
+      wood: flat(0x8b6b4a),
+      woodDark: flat(0x5a4632),
+      roof: flat(0x7a3b2e),
+      metal: flat(0x7d8a94),
+      door: flat(0x3a2a1e)
     };
     var geo = {
-      pine: new T.ConeGeometry(1.4, 4.5, 6),
-      oak: new T.IcosahedronGeometry(1.8, 0),
-      trunk: new T.CylinderGeometry(0.25, 0.3, 1.6, 5),
+      trunk: new T.CylinderGeometry(0.22, 0.32, 2.4, 6),
+      pineLow: new T.ConeGeometry(1.6, 2.8, 7),
+      pineHigh: new T.ConeGeometry(1.1, 2.2, 7),
+      oakBig: new T.IcosahedronGeometry(1.7, 0),
+      oakSmall: new T.IcosahedronGeometry(1.1, 0),
       rock: new T.DodecahedronGeometry(1, 0),
       nest: new T.IcosahedronGeometry(1.2, 0),
       loot: new T.BoxGeometry(0.8, 0.6, 0.8),
-      poi: new T.BoxGeometry(6, 4, 5)
+      box: new T.BoxGeometry(1, 1, 1),
+      pyramid: new T.ConeGeometry(Math.SQRT1_2, 1, 4)
     };
+    geo.pyramid.rotateY(Math.PI / 4);
     var groundColors = [0x7fa865, 0x6f9a5a, 0x7c8f55, 0x8a8452];
+    var DIMS = A.dataApi.balance().collision.poi;
+
+    function part(g, geom, mat, x, y, z, sx, sy, sz) {
+      var m = new T.Mesh(geom, mat);
+      m.position.set(x, y, z);
+      m.scale.set(sx, sy, sz);
+      g.add(m);
+      return m;
+    }
+
+    function tree(g, t, y) {
+      var s = t.s;
+      var spin = vary(t.id) * Math.PI * 2;
+      part(g, geo.trunk, mats.trunk, t.x, y + 1.2 * s, t.z, s, s, s);
+      if (t.kind === 'pine') {
+        part(g, geo.pineLow, mats.pine, t.x, y + 3.3 * s, t.z, s, s, s).rotation.y = spin;
+        part(g, geo.pineHigh, mats.pineDark, t.x, y + 4.8 * s, t.z, s, s, s).rotation.y = spin;
+      } else {
+        part(g, geo.oakBig, mats.oak, t.x, y + 3.6 * s, t.z, s, s, s).rotation.y = spin;
+        part(g, geo.oakSmall, mats.oakLight, t.x + Math.cos(spin) * 0.7 * s, y + 4.7 * s, t.z + Math.sin(spin) * 0.7 * s, s, s, s);
+      }
+    }
+
+    // Visual footprint ~0.72 s and top at +1.0 s, matching the rock collider.
+    function rock(g, r, y) {
+      var v = vary(r.id);
+      var m = part(g, geo.rock, v < 0.5 ? mats.rock : mats.rockDark, r.x, y + 0.3 * r.s, r.z, 0.8 * r.s, 0.7 * r.s, 0.8 * r.s);
+      m.rotation.set(v * 0.3, v * Math.PI * 2, 0);
+    }
+
+    // Buildings fill the collider box (w x d x h) of their kind.
+    function poi(g, p, y) {
+      var d = DIMS[p.kind];
+      var b = new T.Group();
+      b.position.set(p.x, y, p.z);
+      b.rotation.y = p.rot;
+      if (p.kind === 'shack') {
+        part(b, geo.box, mats.wood, 0, 1.4, 0, d.w, 2.8, d.d);
+        part(b, geo.pyramid, mats.roof, 0, 2.8 + (d.h - 2.8) / 2, 0, d.w + 0.4, d.h - 2.8, d.d + 0.4);
+        part(b, geo.box, mats.door, 0, 1.0, d.d / 2 + 0.03, 1.2, 2.0, 0.08);
+      } else if (p.kind === 'depot') {
+        part(b, geo.box, mats.metal, 0, (d.h - 0.25) / 2, 0, d.w, d.h - 0.25, d.d);
+        part(b, geo.box, mats.woodDark, 0, d.h - 0.125, 0, d.w + 0.3, 0.25, d.d + 0.3);
+        part(b, geo.box, mats.door, 0, 1.5, d.d / 2 + 0.03, 2.6, 3.0, 0.08);
+      } else {
+        part(b, geo.box, mats.woodDark, 0, 1.5, 0, d.w, 3, d.d);
+        var px = d.w / 2 - 0.3, pz = d.d / 2 - 0.3;
+        for (var i = 0; i < 4; i++) {
+          part(b, geo.box, mats.wood, i < 2 ? -px : px, 5, i % 2 ? -pz : pz, 0.35, 4, 0.35);
+        }
+        part(b, geo.box, mats.wood, 0, 7.1, 0, d.w + 0.3, 0.3, d.d + 0.3);
+        part(b, geo.pyramid, mats.roof, 0, 7.25 + (d.h - 7.25) / 2, 0, d.w + 0.6, d.h - 7.25, d.d + 0.6);
+        part(b, geo.box, mats.door, 0, 1.0, d.d / 2 + 0.03, 1.2, 2.0, 0.08);
+      }
+      g.add(b);
+    }
 
     var chunks = {};
-    var views = {};
+    var solidsByChunk = {};
+    var worldSeed = null;
 
-    function addChunk(key, view) {
+    function groundY(x, z) { return worldSeed === null ? 0 : A.world.chunks.heightAtWorld(worldSeed, x, z); }
+
+    function addChunk(key, view, extra) {
+      worldSeed = extra.worldSeed;
       var g = new T.Group();
       var S = view.size;
       var L = view.heights.length - 1;
@@ -79,44 +142,20 @@
       if ((view.cx + view.cz) % 2) shade = new T.Color(shade).multiplyScalar(0.94).getHex();
       var ground = new T.Mesh(pg, flat(shade));
       ground.position.set(view.cx * S + S / 2, 0, view.cz * S + S / 2);
+      ground.userData.own = true;
       g.add(ground);
-      view.trees.forEach(function (t) {
-        var y = heightAt(view, t.x, t.z);
-        var trunk = new T.Mesh(geo.trunk, mats.trunk);
-        trunk.position.set(t.x, y + 0.8 * t.s, t.z);
-        trunk.scale.setScalar(t.s);
-        g.add(trunk);
-        var top = new T.Mesh(geo[t.kind], mats[t.kind]);
-        top.position.set(t.x, y + (t.kind === 'pine' ? 3.6 : 3.0) * t.s, t.z);
-        top.scale.setScalar(t.s);
-        g.add(top);
-      });
-      view.rocks.forEach(function (r) {
-        var m = new T.Mesh(geo.rock, mats.rock);
-        m.position.set(r.x, heightAt(view, r.x, r.z) + 0.3 * r.s, r.z);
-        m.scale.set(r.s, r.s * 0.7, r.s);
-        g.add(m);
-      });
+      view.trees.forEach(function (t) { tree(g, t, groundY(t.x, t.z)); });
+      view.rocks.forEach(function (r) { rock(g, r, groundY(r.x, r.z)); });
       view.nests.forEach(function (n) {
-        var m = new T.Mesh(geo.nest, n.cured ? mats.nestCured : mats.nest);
-        m.position.set(n.x, heightAt(view, n.x, n.z) + 1, n.z);
-        m.scale.setScalar(n.tier === 2 ? 1.4 : 1);
-        g.add(m);
+        var s = n.tier === 2 ? 1.4 : 1;
+        part(g, geo.nest, n.cured ? mats.nestCured : mats.nest, n.x, groundY(n.x, n.z) + s, n.z, s, s, s);
       });
-      view.loot.forEach(function (l) {
-        var m = new T.Mesh(geo.loot, mats.loot);
-        m.position.set(l.x, heightAt(view, l.x, l.z) + 0.3, l.z);
-        g.add(m);
-      });
-      view.pois.forEach(function (p) {
-        var m = new T.Mesh(geo.poi, mats.poi);
-        m.position.set(p.x, heightAt(view, p.x, p.z) + 2, p.z);
-        m.rotation.y = p.rot;
-        g.add(m);
-      });
+      view.loot.forEach(function (l) { part(g, geo.loot, mats.loot, l.x, groundY(l.x, l.z) + 0.3, l.z, 1, 1, 1); });
+      view.pois.forEach(function (p) { poi(g, p, groundY(p.x, p.z)); });
+      g.userData.center = { x: view.cx * S + S / 2, z: view.cz * S + S / 2 };
       scene.add(g);
       chunks[key] = g;
-      views[key] = view;
+      solidsByChunk[key] = extra.solids;
     }
 
     function removeChunk(key) {
@@ -124,17 +163,26 @@
       if (!g) return;
       scene.remove(g);
       g.children.forEach(function (c) {
-        if (c.geometry && c.geometry.type === 'PlaneGeometry') { c.geometry.dispose(); c.material.dispose(); }
+        if (c.userData.own) { c.geometry.dispose(); c.material.dispose(); }
       });
       delete chunks[key];
-      delete views[key];
+      delete solidsByChunk[key];
     }
 
-    function groundY(x, z) {
+    function solidsNear(x, z) {
       var S = A.dataApi.bal('world.chunkSize');
-      var v = views[Math.floor(x / S) + ',' + Math.floor(z / S)];
-      return v ? heightAt(v, x, z) : 0;
+      var cx = Math.floor(x / S), cz = Math.floor(z / S);
+      var out = [];
+      for (var dz = -1; dz <= 1; dz++) {
+        for (var dx = -1; dx <= 1; dx++) {
+          var list = solidsByChunk[(cx + dx) + ',' + (cz + dz)];
+          if (list) out = out.concat(list);
+        }
+      }
+      return out;
     }
+
+    var rig = A.view.cameraRig.create(camera, { ground: groundY, solidsNear: solidsNear });    var rain = A.view.weatherFx.create(T, scene);
 
     var R = A.dataApi.bal('world.havenRadius');
     var ringMat = new T.MeshBasicMaterial({ color: SAFE_COLOR, side: T.DoubleSide });
@@ -154,18 +202,18 @@
       if (avatars[p.id]) return avatars[p.id];
       var mat = new T.MeshLambertMaterial({ color: p.color });
       var g = new T.Group();
-      var body = new T.Mesh(new T.CylinderGeometry(0.4, 0.4, 1.0, 12), mat);
+      var body = new T.Mesh(new T.CylinderGeometry(0.35, 0.35, 1.0, 12), mat);
       body.position.y = 0.9;
-      var top = new T.Mesh(new T.SphereGeometry(0.4, 12, 8), mat);
+      var top = new T.Mesh(new T.SphereGeometry(0.35, 12, 8), mat);
       top.position.y = 1.4;
-      var bot = new T.Mesh(new T.SphereGeometry(0.4, 12, 8), mat);
+      var bot = new T.Mesh(new T.SphereGeometry(0.35, 12, 8), mat);
       bot.position.y = 0.4;
       var nose = new T.Mesh(new T.BoxGeometry(0.18, 0.18, 0.4), new T.MeshBasicMaterial({ color: 0x222222 }));
-      nose.position.set(0, 1.35, -0.45);
+      nose.position.set(0, 1.35, -0.4);
       var crown = new T.Mesh(crownGeo, crownMat);
       crown.position.y = 2.15;
       g.add(body, top, bot, nose, crown);
-      g.userData = { body: g, crown: crown };
+      g.userData = { crown: crown };
       scene.add(g);
       avatars[p.id] = g;
       return g;
@@ -174,20 +222,29 @@
     var markGeo = new T.CylinderGeometry(0.15, 0.15, 6, 6);
     var markMeshes = [];
     var lastMarksSig = '';
+    var skyDay = new T.Color(0x9fb7c9), skyNight = new T.Color(0x1b2433), skyRain = new T.Color(0x77838f);
+    var sky = new T.Color();
+    var lastT = null;
 
     function render(state, vm) {
+      var t = now();
+      var dt = lastT === null ? 1 / 60 : Math.min(0.1, (t - lastT) / 1000);
+      lastT = t;
+      var P = A.session.players;
+      var ap = vm.active ? P.byId(state, vm.active.id) : null;
+      var firstPerson = !!ap && ap.mode === 'field' && ap.view !== 'third';
+
       var seen = {};
-      var focus = null;
       vm.players.forEach(function (p) {
         var g = avatar(p);
         seen[p.id] = true;
-        g.position.set(p.x, groundY(p.x, p.z), p.z);
-        var sp = A.session.players.byId(state, p.id);
+        var sp = P.byId(state, p.id);
+        g.position.set(p.x, sp ? sp.y : groundY(p.x, p.z), p.z);
         g.rotation.y = sp ? sp.yaw : 0;
-        var s = vm.active && vm.active.mode === 'map' ? 5 : 1;
+        var s = ap && ap.mode === 'map' ? 5 : 1;
         g.scale.set(s, s * (p.stance === 'crouch' ? 0.65 : 1), s);
         g.userData.crown.visible = p.leader;
-        if (p.active) focus = { p: p, yaw: sp ? sp.yaw : 0 };
+        g.visible = !(p.active && firstPerson);
       });
       for (var id in avatars) if (!seen[id]) { scene.remove(avatars[id]); delete avatars[id]; }
 
@@ -197,7 +254,7 @@
         markMeshes.forEach(function (m) { scene.remove(m); m.material.dispose(); });
         markMeshes = [];
         Object.keys(vm.marks || {}).forEach(function (pid) {
-          var pl = A.session.players.byId(state, pid);
+          var pl = P.byId(state, pid);
           (vm.marks[pid] || []).forEach(function (mk) {
             var m = new T.Mesh(markGeo, new T.MeshBasicMaterial({ color: pl ? pl.color : '#ffffff' }));
             m.position.set(mk.x, groundY(mk.x, mk.z) + 3, mk.z);
@@ -211,32 +268,29 @@
       ringMat.color.set(col);
       wallMat.color.set(col);
 
+      var w = state.weather;
       var day = vm.clock.phase === 'day';
-      hemi.intensity = day ? 0.9 : 0.4;
-      sun.intensity = day ? 0.8 : 0.15;
-      var sky = new T.Color(day ? 0x9fb7c9 : 0x1b2433);
+      hemi.intensity = (day ? 0.9 : 0.4) * (1 - 0.25 * w.intensity);
+      sun.intensity = (day ? 0.8 : 0.15) * (1 - 0.6 * w.intensity);
+      sky.copy(day ? skyDay : skyNight).lerp(skyRain, w.intensity * (day ? 0.8 : 0.25));
       scene.background = sky;
       scene.fog.color = sky;
 
-      if (focus) {
-        var p = focus.p;
-        var y = groundY(p.x, p.z);
-        if (p.mode === 'map') {
-          camera.position.set(p.x, y + 150, p.z + 0.01);
-          camera.lookAt(p.x, y, p.z);
-          scene.fog.near = 400; scene.fog.far = 600;
-        } else if (p.mode === 'defense') {
-          camera.position.set(p.x + 38, y + 42, p.z + 38);
-          camera.lookAt(p.x, y, p.z);
-          scene.fog.near = 120; scene.fog.far = 260;
-        } else {
-          var fx = -Math.sin(focus.yaw), fz = -Math.cos(focus.yaw);
-          camera.position.set(p.x - fx * 8, y + 4.5, p.z - fz * 8);
-          camera.lookAt(p.x + fx * 4, y + 1.5, p.z + fz * 4);
-          scene.fog.near = 60; scene.fog.far = 170;
-        }
+      var kind = ap ? rig.update(ap, dt) : '';
+      var far = 600;
+      if (kind === 'map') { scene.fog.near = 400; scene.fog.far = 600; }
+      else if (kind === 'defense') { scene.fog.near = 120; scene.fog.far = 260; }
+      else if (kind) { scene.fog.near = w.fogNear; scene.fog.far = w.fogFar; far = w.fogFar; }
+      // Chunks fully inside the fog are skipped (Field only; Map/Defense see everything loaded).
+      var half = A.dataApi.bal('world.chunkSize') * 0.71;
+      for (var key in chunks) {
+        var c = chunks[key].userData.center;
+        var dx = c.x - camera.position.x, dz = c.z - camera.position.z;
+        chunks[key].visible = Math.sqrt(dx * dx + dz * dz) - half < far;
       }
+      rain.update(dt, camera.position, w.intensity, kind === 'first' || kind === 'third');
       renderer.render(scene, camera);
+      return { camera: kind };
     }
 
     function resize(w, h) {
@@ -245,7 +299,7 @@
       camera.updateProjectionMatrix();
     }
 
-    return { kind: 'three', addChunk: addChunk, removeChunk: removeChunk, render: render, resize: resize };
+    return { kind: 'three', element: renderer.domElement, addChunk: addChunk, removeChunk: removeChunk, render: render, resize: resize };
   }
 
   function createCanvas(container) {
@@ -287,10 +341,16 @@
         ctx.beginPath(); ctx.moveTo(sx(p.x), sz(p.z));
         ctx.lineTo(sx(p.x - Math.sin(yaw) * 2.5), sz(p.z - Math.cos(yaw) * 2.5)); ctx.stroke();
       });
+      if (state.weather.raining) {
+        ctx.fillStyle = 'rgba(90,110,140,' + (0.25 * state.weather.intensity) + ')';
+        ctx.fillRect(0, 0, W, H);
+      }
+      return { camera: 'top' };
     }
 
     return {
       kind: 'canvas',
+      element: canvas,
       addChunk: function (key, view) { views[key] = view; },
       removeChunk: function (key) { delete views[key]; },
       render: render,
@@ -311,5 +371,5 @@
   }
 
   A.view = A.view || {};
-  A.view.renderer = { create: create, heightAt: heightAt };
+  A.view.renderer = { create: create };
 })(globalThis);

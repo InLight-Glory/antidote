@@ -36,7 +36,8 @@
     if (ap) {
       var s = M.safety(state, ap);
       active = {
-        id: ap.id, name: ap.name, color: ap.color, glyph: ap.glyph, mode: ap.mode,
+        id: ap.id, name: ap.name, color: ap.color, glyph: ap.glyph, mode: ap.mode, view: ap.view,
+        grounded: ap.grounded, vaulting: !!ap.vaulting,
         leader: P.isLeader(state, ap.id),
         banner: s.inSafeZone ? 'SAFE' : 'EXPOSED',
         detail: s.inSafeZone
@@ -52,6 +53,7 @@
       players: players,
       active: active,
       clock: { day: state.clock.day, phase: state.clock.phase, text: clockText(state.clock), tod: A.clock.timeOfDay(state.clock) },
+      weather: { raining: state.weather.raining, intensity: state.weather.intensity },
       topology: P.topology(state),
       canPause: M.canPause(state),
       canFullscreenDefense: ap ? M.canFullscreenDefense(state, ap.id) : false,
@@ -82,6 +84,11 @@
       case 'loot_taken': return { text: nameOf(state, e.playerId) + ' took loot', kind: 'info' };
       case 'nest_cured': return { text: nameOf(state, e.playerId) + ' cured a nest', kind: 'info' };
       case 'difficulty_changed': return { text: 'Difficulty: ' + e.level, kind: 'info' };
+      case 'weather_changed': return { text: e.raining ? 'Rain is coming in' : 'The rain clears', kind: 'info' };
+      case 'view_changed':
+        return session.isLocal(e.playerId) ? { text: nameOf(state, e.playerId) + ': ' + (e.view === 'third' ? 'third' : 'first') + ' person', kind: 'info' } : null;
+      case 'hard_landing':
+        return session.isLocal(e.playerId) ? { text: nameOf(state, e.playerId) + ': hard landing (' + e.height.toFixed(1) + ' m)', kind: 'warn' } : null;
       default: return null;
     }
   }
