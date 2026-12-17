@@ -49,7 +49,7 @@
     var from = p.mode;
     p.mode = mode;
     if (mode !== 'field') {
-      p.intent = { mx: 0, mz: 0, turn: 0, sprint: false, crouch: p.intent.crouch };
+      p.intent = A.session.players.emptyIntent(p.intent.crouch);
     }
     var events = [{ type: 'mode_changed', playerId: playerId, from: from, mode: mode }];
     return { ok: true, events: events.concat(refreshPlayer(state, p)) };

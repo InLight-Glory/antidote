@@ -2,5 +2,5 @@
 (function (g) {
   var A = g.ANTIDOTE = g.ANTIDOTE || {};
   A.data = A.data || {};
-  A.data._hash = {"algo":"sha256","hash":"fd9d91d336efb791606cc6cd37793f03837d41e594dc0ebbfb29214f8623aaf4","files":["balance","items","perks"]};
+  A.data._hash = {"algo":"sha256","hash":"09c79fc4b25e42b14828190b63c63149427fdc36ad89c7945abb4a50789ef749","files":["balance","items","perks"]};
 })(globalThis);

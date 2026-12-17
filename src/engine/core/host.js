@@ -10,10 +10,11 @@
   function createInitialState(seedText, o) {
     var D = A.dataApi;
     var hz = D.bal('session.hz');
+    var worldSeed = A.rng.seedFromText(seedText);
     return {
       v: 1,
       seedText: String(seedText == null ? '' : seedText),
-      worldSeed: A.rng.seedFromText(seedText),
+      worldSeed: worldSeed,
       genVersion: D.bal('world.gen.version'),
       tick: 0,
       hz: hz,
@@ -22,6 +23,7 @@
       players: A.session.players.createState(o.hostClientId || 'local'),
       cmd: A.commands.createState(),
       world: A.world.chunks.createWorldState(),
+      weather: A.world.weather.createState(worldSeed),
       marks: {},
       ids: {}
     };
@@ -86,9 +88,10 @@
         var r = results[i];
         events = events.concat(r.ok ? r.events : [rejected(r.cmd, r.reason)]);
       }
-      A.session.players.stepMovement(state, dt);
+      events = events.concat(A.session.players.stepMovement(state, dt));
       events = events.concat(A.session.permissions.refreshAll(state));
       events = events.concat(A.clock.stepTicks(state.clock, 1));
+      events = events.concat(A.world.weather.step(state, dt));
       events = events.concat(A.world.chunks.stepStreaming(state));
       emitAll(events);
       bus.emit('tick', { tick: state.tick });

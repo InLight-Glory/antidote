@@ -38,13 +38,45 @@
   }
 
   // Heights live on a global lattice so neighbouring chunks share edge values.
-  function latticeHeight(worldSeed, gx, gz) {
+  function latticeHeightRaw(worldSeed, gx, gz) {
     var w = B().world;
     var step = w.chunkSize / w.gen.heightLattice;
     var x = gx * step, z = gz * step;
     if (Math.sqrt(x * x + z * z) <= w.havenRadius + w.gen.havenClearance) return 0;
     var v = A.rng.mulberry32(A.rng.hashSeed('H|' + (worldSeed >>> 0) + '|' + gx + '|' + gz))();
     return r2(v * w.gen.heightAmp);
+  }
+
+  // Bounded memo (derived data): movement samples the same few lattice points every tick.
+  var hCache = {};
+  var hOrder = [];
+  var H_CACHE_MAX = 4096;
+
+  function latticeHeight(worldSeed, gx, gz) {
+    var k = worldSeed + '|' + gx + '|' + gz;
+    var v = hCache[k];
+    if (v !== undefined) return v;
+    v = latticeHeightRaw(worldSeed, gx, gz);
+    hCache[k] = v;
+    hOrder.push(k);
+    if (hOrder.length > H_CACHE_MAX) delete hCache[hOrder.shift()];
+    return v;
+  }
+
+  // Terrain height anywhere. Each lattice cell is split along the (ix+1, iz)-(ix, iz+1) diagonal,
+  // exactly like the THREE.PlaneGeometry quads the renderer draws, so feet sit on the visible mesh.
+  function heightAtWorld(worldSeed, x, z) {
+    var w = B().world;
+    var step = w.chunkSize / w.gen.heightLattice;
+    var fx = x / step, fz = z / step;
+    var gx = Math.floor(fx), gz = Math.floor(fz);
+    var tx = fx - gx, tz = fz - gz;
+    var h00 = latticeHeight(worldSeed, gx, gz);
+    var h10 = latticeHeight(worldSeed, gx + 1, gz);
+    var h01 = latticeHeight(worldSeed, gx, gz + 1);
+    if (tx + tz <= 1) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
+    var h11 = latticeHeight(worldSeed, gx + 1, gz + 1);
+    return h11 + (h01 - h11) * (1 - tx) + (h10 - h11) * (1 - tz);
   }
 
   function outsideHaven(x, z, extra) {
@@ -293,7 +325,7 @@
 
   function createWorldState() {
     var w = B().world;
-    return { haven: { x: 0, z: 0, radius: w.havenRadius }, loaded: [], chunkState: {}, stream: { radius: 0, clusters: 0, sig: '' } };
+    return { haven: { x: 0, z: 0, radius: w.havenRadius }, loaded: [], chunkState: {}, solids: [], stream: { radius: 0, clusters: 0, sig: '' } };
   }
 
   function stepStreaming(state) {
@@ -320,6 +352,7 @@
     chunkCoordsAt: chunkCoordsAt,
     isHomeChunk: isHomeChunk,
     nestCap: nestCap,
+    heightAtWorld: heightAtWorld,
     generateChunk: generateChunk,
     genOpts: genOpts,
     getSpec: getSpec,

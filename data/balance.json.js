@@ -61,7 +61,58 @@
       "walk": 4,
       "sprint": 6.5,
       "crouch": 2,
-      "turnRate": 2.6
+      "turnRate": 2.6,
+      "eyeHeight": 1.65,
+      "crouchEyeHeight": 1.1,
+      "capsuleRadius": 0.35,
+      "capsuleHeight": 1.8,
+      "stepUp": 0.4,
+      "vaultMax": 1.2,
+      "vaultDuration": 0.4,
+      "vaultReach": 1,
+      "vaultLandMax": 3,
+      "gravity": 20,
+      "jumpSpeed": 7,
+      "fallDamageAbove": 3,
+      "pitchMin": -1.2,
+      "pitchMax": 1.2,
+      "lookSensitivity": 0.0025,
+      "thirdPersonBack": 2.2,
+      "thirdPersonHeight": 1.4
+    },
+    "weather": {
+      "rainChance": 0.25,
+      "fogNear": 40,
+      "fogFar": 140,
+      "rainFogNear": 25,
+      "rainFogFar": 90,
+      "cycleSec": 180,
+      "fadeSec": 8
+    },
+    "collision": {
+      "treeRadius": 0.4,
+      "treeHeight": 6,
+      "rockRadius": 0.7,
+      "rockHeight": 1,
+      "nestRadius": 1,
+      "nestHeight": 2.2,
+      "poi": {
+        "shack": {
+          "w": 6,
+          "d": 5,
+          "h": 4
+        },
+        "watchtower": {
+          "w": 6,
+          "d": 5,
+          "h": 9
+        },
+        "depot": {
+          "w": 6,
+          "d": 5,
+          "h": 4.5
+        }
+      }
     },
     "difficulty": {
       "nestCapBase": 3,

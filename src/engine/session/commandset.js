@@ -13,6 +13,13 @@
     defs[def.type] = def;
   }
 
+  // Mouse deltas in pixels per command; the per-tick sum is clamped to the same bound.
+  var LOOK_MAX = 4000;
+
+  function clampLook(v) { return Math.max(-LOOK_MAX, Math.min(LOOK_MAX, v)); }
+
+  // Held state (move, sprint, crouch, jump, vault) replaces the intent; look deltas accumulate
+  // until the next tick consumes them.
   register({
     type: 'input',
     leaderOnly: false,
@@ -21,14 +28,37 @@
       for (var i = 0; i < keys.length; i++) {
         if (p[keys[i]] !== undefined && !finiteIn(p[keys[i]], -1, 1)) return 'bad_payload';
       }
-      if (!optBool(p.sprint) || !optBool(p.crouch)) return 'bad_payload';
+      var look = ['lookDx', 'lookDy'];
+      for (var j = 0; j < look.length; j++) {
+        if (p[look[j]] !== undefined && !finiteIn(p[look[j]], -LOOK_MAX, LOOK_MAX)) return 'bad_payload';
+      }
+      if (!optBool(p.sprint) || !optBool(p.crouch) || !optBool(p.jump) || !optBool(p.vault)) return 'bad_payload';
       return null;
     },
     apply: function (state, cmd) {
       var pl = A.session.players.byId(state, cmd.playerId);
       var p = cmd.payload;
-      pl.intent = { mx: p.mx || 0, mz: p.mz || 0, turn: p.turn || 0, sprint: !!p.sprint, crouch: !!p.crouch };
+      var prev = pl.intent;
+      pl.intent = {
+        mx: p.mx || 0, mz: p.mz || 0, turn: p.turn || 0, sprint: !!p.sprint, crouch: !!p.crouch,
+        jump: !!p.jump, vault: !!p.vault,
+        lookDx: clampLook((prev.lookDx || 0) + (p.lookDx || 0)),
+        lookDy: clampLook((prev.lookDy || 0) + (p.lookDy || 0))
+      };
       return { ok: true };
+    }
+  });
+
+  register({
+    type: 'setView',
+    leaderOnly: false,
+    validate: function (p) { return p.view === 'first' || p.view === 'third' ? null : 'bad_payload'; },
+    apply: function (state, cmd) {
+      var pl = A.session.players.byId(state, cmd.playerId);
+      if (pl.mode !== 'field') return { ok: false, reason: 'wrong_mode' };
+      if (pl.view === cmd.payload.view) return { ok: true };
+      pl.view = cmd.payload.view;
+      return { ok: true, events: [{ type: 'view_changed', playerId: pl.id, view: pl.view }] };
     }
   });
 

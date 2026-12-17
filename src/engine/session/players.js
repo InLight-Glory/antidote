@@ -79,11 +79,18 @@
       clientId: o.clientId || state.players.hostClientId,
       x: pos.x,
       z: pos.z,
+      y: A.world.chunks.heightAtWorld(state.worldSeed, pos.x, pos.z),
+      vy: 0,
       yaw: 0,
+      pitch: 0,
+      view: 'first',
       mode: 'field',
       stance: 'stand',
       sprinting: false,
-      intent: { mx: 0, mz: 0, turn: 0, sprint: false, crouch: false },
+      grounded: true,
+      jumpHeld: false,
+      vaulting: null,
+      intent: emptyIntent(false),
       safe: true,
       invulnerable: false
     };
@@ -152,37 +159,134 @@
 
   function clampUnit(v) { return v > 1 ? 1 : (v < -1 ? -1 : v); }
 
-  // Field mode only: Map/Defense leave the avatar standing where it is.
+  function emptyIntent(crouch) {
+    return { mx: 0, mz: 0, turn: 0, sprint: false, crouch: !!crouch, jump: false, vault: false, lookDx: 0, lookDy: 0 };
+  }
+
+  function wrapAngle(a) {
+    if (a > Math.PI || a < -Math.PI) a -= 2 * Math.PI * Math.floor((a + Math.PI) / (2 * Math.PI));
+    return a;
+  }
+
+  function finishVault(p) {
+    var v = p.vaulting;
+    p.x = v.endX;
+    p.z = v.endZ;
+    p.y = v.endY;
+    p.vy = 0;
+    p.grounded = true;
+    p.vaulting = null;
+  }
+
+  function stepVault(p, dt) {
+    var v = p.vaulting;
+    v.t += dt;
+    var k = v.t / v.duration;
+    if (k >= 1 - 1e-9) { finishVault(p); return; }
+    var mid = (v.startY + v.endY) / 2;
+    p.x = v.startX + (v.endX - v.startX) * k;
+    p.z = v.startZ + (v.endZ - v.startZ) * k;
+    p.y = v.startY + (v.endY - v.startY) * k + 4 * (v.peakY - mid) * k * (1 - k);
+  }
+
+  // Gravity, ground snap and landing against `support` (terrain or a low solid).
+  function settle(p, support, mv, dt, events) {
+    if (p.grounded && p.vy <= 0 && support >= p.y - mv.stepUp) {
+      p.y = support;
+      p.vy = 0;
+      return;
+    }
+    if (support > p.y) {
+      p.y = support;
+      p.vy = 0;
+      p.grounded = true;
+      return;
+    }
+    p.vy -= mv.gravity * dt;
+    p.y += p.vy * dt;
+    if (p.y > support) { p.grounded = false; return; }
+    var drop = p.vy * p.vy / (2 * mv.gravity);
+    if (drop > mv.fallDamageAbove) events.push({ type: 'hard_landing', playerId: p.id, height: Math.round(drop * 100) / 100 });
+    p.y = support;
+    p.vy = 0;
+    p.grounded = true;
+  }
+
+  // Field: look, jump/vault, collide-and-slide, gravity. Map/Defense: the avatar only settles.
+  // Returns events.
   function stepMovement(state, dt) {
     var mv = A.dataApi.balance().movement;
+    var C = A.world.collision;
     var limit = A.dataApi.bal('world.limit');
     var ps = list(state);
+    var events = [];
     for (var i = 0; i < ps.length; i++) {
       var p = ps[i];
       var it = p.intent;
+      var want = !!(it.jump || it.vault);
+      var edge = want && !p.jumpHeld;
+      p.jumpHeld = want;
       if (p.mode !== 'field') {
         p.sprinting = false;
+        it.lookDx = 0;
+        it.lookDy = 0;
+        if (p.vaulting) finishVault(p);
+        settle(p, C.supportAt(state, p.x, p.z, p.y), mv, dt, events);
         continue;
       }
-      p.yaw += clampUnit(it.turn) * mv.turnRate * dt;
-      if (p.yaw > Math.PI) p.yaw -= 2 * Math.PI;
-      if (p.yaw < -Math.PI) p.yaw += 2 * Math.PI;
+      p.yaw = wrapAngle(p.yaw + clampUnit(it.turn) * mv.turnRate * dt - it.lookDx * mv.lookSensitivity);
+      p.pitch = Math.max(mv.pitchMin, Math.min(mv.pitchMax, p.pitch - it.lookDy * mv.lookSensitivity));
+      it.lookDx = 0;
+      it.lookDy = 0;
       p.stance = it.crouch ? 'crouch' : 'stand';
+
+      if (p.vaulting) {
+        p.sprinting = false;
+        stepVault(p, dt);
+        continue;
+      }
+      if (edge && p.grounded) {
+        var vt = C.findVaultTarget(state, p);
+        if (vt) {
+          p.vaulting = {
+            t: 0, duration: mv.vaultDuration,
+            startX: p.x, startZ: p.z, startY: p.y,
+            endX: vt.endX, endZ: vt.endZ, endY: vt.endY, peakY: vt.peakY
+          };
+          p.sprinting = false;
+          events.push({ type: 'vault', playerId: p.id });
+          stepVault(p, dt);
+          continue;
+        }
+        if (it.jump) {
+          p.vy = mv.jumpSpeed;
+          p.grounded = false;
+        }
+      }
+
       var mx = clampUnit(it.mx);
       var mz = clampUnit(it.mz);
       var len = Math.sqrt(mx * mx + mz * mz);
       p.sprinting = !!it.sprint && !it.crouch && len > 0 && mz > 0;
-      if (len === 0) continue;
-      var speed = it.crouch ? mv.crouch : (p.sprinting ? mv.sprint : mv.walk);
-      mx /= len; mz /= len;
-      // yaw 0 faces -Z; forward = (-sin, -cos), right = (cos, -sin)
-      var s = Math.sin(p.yaw);
-      var c = Math.cos(p.yaw);
-      var vx = (mz * -s + mx * c) * speed;
-      var vz = (mz * -c + mx * -s) * speed;
-      p.x = Math.max(-limit, Math.min(limit, p.x + vx * dt));
-      p.z = Math.max(-limit, Math.min(limit, p.z + vz * dt));
+      var support;
+      if (len === 0) {
+        support = C.supportAt(state, p.x, p.z, p.y);
+      } else {
+        var speed = it.crouch ? mv.crouch : (p.sprinting ? mv.sprint : mv.walk);
+        mx /= len; mz /= len;
+        // yaw 0 faces -Z; forward = (-sin, -cos), right = (cos, -sin)
+        var s = Math.sin(p.yaw);
+        var c = Math.cos(p.yaw);
+        var vx = (mz * -s + mx * c) * speed;
+        var vz = (mz * -c + mx * -s) * speed;
+        var res = C.resolveCapsuleMove(state, p, vx * dt, vz * dt, 0);
+        p.x = Math.max(-limit, Math.min(limit, res.x));
+        p.z = Math.max(-limit, Math.min(limit, res.z));
+        support = res.support;
+      }
+      settle(p, support, mv, dt, events);
     }
+    return events;
   }
 
   A.session = A.session || {};
@@ -199,6 +303,7 @@
     passLeadership: passLeadership,
     topology: topology,
     spawnPosition: spawnPosition,
+    emptyIntent: emptyIntent,
     stepMovement: stepMovement
   };
 })(globalThis);

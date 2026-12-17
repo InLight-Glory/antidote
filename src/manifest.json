@@ -19,6 +19,8 @@
     "src/engine/session/permissions.js",
     "src/engine/session/commandset.js",
     "src/engine/world/chunks.js",
+    "src/engine/world/collision.js",
+    "src/engine/world/weather.js",
     "src/engine/core/host.js"
   ],
   "net": [
