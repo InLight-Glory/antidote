@@ -1,8 +1,8 @@
 # antidote
 
-**Project: antidote2.** Status: FPR overhaul, stage S1 / milestone M1 **BUILT** (S0 / M0 before it).
+**Project: antidote2.** Status: FPR overhaul, stage S2 / milestone M2 **BUILT** (S0-S1 / M0-M1 before it).
 ANTIDOTE is being rebuilt in this folder as a First-Person Restorer (FPR). The
-current playable entry (`index.html`) is a first-person walking sim on the new
+current playable entry (`index.html`) is the first-person restore loop on the new
 pure, deterministic, multiplayer-ready engine. The previous antidote2 FPS
 sandbox (`index.php` and its root files) is archived byte-identical in
 [`archive/fps_v1_2026-12-17/`](archive/fps_v1_2026-12-17/). The old root files
@@ -32,13 +32,29 @@ Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.m
 - Low-poly procedural pines, oaks, rocks and per-kind POI buildings (shack, depot, watchtower).
 - 7 more tests (T18-T24): collision, step-up, vault/jump, view toggle, look clamps, weather, grounding.
 
+## FPR M2 - what is built (the Restore loop)
+
+- Infected hosts spawn near uncured nests in loaded chunks (up to 12): Drifters (1 dart), Howlers (scream,
+  raise heat) and Brutes (2 darts). They patrol, investigate noise and chase players they see.
+- Weapons: tranq pistol (hosts only, stuns), baton (hurts the swarm, only shoves hosts), purge launcher
+  (swarm only). RMB aims (zoom, longer range, slower walk); R reloads; flares distract the swarm; stims heal.
+- Restore: stand by a subdued host and hold E for 2.5 s (loud), then protect the patient for 9 s while two
+  swarm waves attack. Success restores the host (it greets you and follows); if the swarm gets through, the
+  patient is lost.
+- Noise and senses: sprinting, firing and administering are heard (rain masks it); hosts see in a cone.
+- 100 health; the swarm, hosts and hard landings hurt. At 0 you are overwhelmed: back to the Haven with half
+  health, and any patient in your care is lost. The Haven heals and restocks your kit.
+- HUD: compass pip to the nearest infected host, health, weapon/ammo, HOLD E prompt, stabilize progress and
+  patient vitals, noise ring. Low-poly hosts (cyan when subdued) and insectoid swarm.
+- 10 more tests (T25-T34) for spawns, weapons, administer/stabilize, noise, overwhelmed, compass, determinism.
+
 ## Run tests (Node 18+, no npm install)
 
 ```bash
 node tools/sync-data.js            # regenerate data/*.json.js mirrors + data/_hash.json.js
 node tools/sync-data.js --check    # fails if mirrors are stale
 node tools/make-golden-rng.js      # only when intentionally changing the RNG
-node tests/run.js                  # T01-T24, must be ALL PASS
+node tests/run.js                  # T01-T34, must be ALL PASS
 node tests/run.js T12              # run tests whose name contains "T12"
 ```
 
@@ -63,7 +79,14 @@ Click the 3D view in Field to capture the mouse (pointer lock); Esc releases it.
 | V | toggle first / third person (Field only) |
 | Shift | sprint |
 | C | crouch (toggle) |
-| Q / E | turn left / right |
+| Left / Right arrows | turn |
+| LMB | fire the current weapon (when the mouse is captured) |
+| RMB (hold) | aim: zoom, full range, slower walk |
+| 1 / 2 / 3 | tranq pistol / baton / purge launcher |
+| R | reload |
+| Q | use gadget (flare or stim) |
+| G | switch gadget |
+| E (hold) | administer the antidote to a subdued host in reach |
 | Tab | control the next local player |
 | L | pass leadership |
 | M | Map view (everyone) |

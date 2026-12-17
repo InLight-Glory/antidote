@@ -1,6 +1,6 @@
 # ANTIDOTE - Iceberg (architecture L1-L4)
 
-Project: **antidote2**. Status: **S1 / M1 BUILT** (2026-12-17; S0 / M0 built the same day). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
+Project: **antidote2**. Status: **S2 / M2 BUILT** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
 Rules: `docs/STANDARDS.md`. Stages: `docs/STAGES.md`. Design summary: `docs/ANTIDOTE_OVERHAUL_SUMMARY.md`.
 
 ---
@@ -27,7 +27,8 @@ View  ->  Connector  ->  [Transport]  ->  Engine (session host)  ->  Data
 | View | Rendering, HUD, title screen | DOM, THREE |
 
 Engine subsystems: **core** (rng, events, ids, data, clock, commands, host), **session** (players,
-permissions, commandset), **world** (chunks, collision, weather). Later stages add ai, combat, zones, base, survivors, rpg.
+permissions, commandset), **world** (chunks, collision, weather), **combat** (noise, senses, weapons, hosts,
+swarm, restore; M2). Later stages add zones, base, survivors, rpg.
 
 ## L3 - Module map and data flow
 
@@ -37,12 +38,13 @@ src/manifest.json         load order (groups: data, engine, net, connector, view
 src/engine/core/          rng events ids data clock commands host
 src/engine/session/       players permissions commandset
 src/engine/world/         chunks collision weather
+src/engine/combat/        combat noise senses weapons hosts swarm restore
 src/net/                  LocalTransport
 src/connector/            dataConnector sessionConnector input worldConnector hudConnector app
-src/view/render/          cameraRig weatherFx renderer
+src/view/render/          cameraRig weatherFx actors renderer
 src/view/ui/              hud title harness.css
 tools/                    load-engine sync-data make-golden-rng
-tests/                    lib run engine/m0.test.js engine/m1.test.js golden/rng.json
+tests/                    lib run engine/m0.test.js engine/m1.test.js engine/m2.test.js golden/rng.json
 index.html                thin shell: data mirrors, then manifest scripts
 archive/fps_v1_2026-12-17 previous build, byte-identical
 ```
@@ -62,9 +64,9 @@ Input flow: key event -> `connector/input` -> `session.send(playerId, type, payl
 |-----------|-------|----------------|--------------|
 | dataConnector | `ANTIDOTE.data`, `_hash` | logs `[Connector:data]` on missing mirrors | title (error text) |
 | sessionConnector | transport snapshots | `host` + `LocalTransport` creation, joins, `sendCommand` with per-player `seq` | - |
-| input | key events, pointer-locked mouse deltas (targets from app) | `input` (one per frame via `flush`, carries look deltas), `setView`, `setMode`, `passLeadership`, `interact`, `markPoi` commands; Tab active player | hud toasts |
-| worldConnector | `state.world.loaded`, `chunkState`, `worldSeed` | `generateChunk` + `applyChunkState`, `collision.solidsForSpec`, renderer add/remove | renderer |
-| hudConnector | snapshot state | view-model (+ view, grounded, vaulting, weather), toast text | hud, renderer |
+| input | key events, pointer-locked mouse deltas and buttons (targets from app) | `input` (one per frame via `flush`, carries look deltas and `aim`), `setView`, `setMode`, `passLeadership`, `interact`, `markPoi`, `fire`, `reload`, `setWeapon`, `useGadget`, `setGadget`, `administer` commands; Tab active player | hud toasts |
+| worldConnector | `state.world.loaded`, `chunkState`, `worldSeed`, `state.combat` | `generateChunk` + `applyChunkState`, `collision.solidsForSpec`, renderer add/remove, `syncCombat(combatView)` | renderer (actors) |
+| hudConnector | snapshot state | view-model (+ view, grounded, vaulting, weather, `combat`), toast text | hud, renderer |
 | app | everything above | boot, frame loop, pointer lock on viewport click in Field, `ANTIDOTE.app` debug handle | all |
 
 ## L4 - M0 as-built
@@ -262,97 +264,170 @@ All 24 tests (T01-T24) pass; T12's 10,000-tick replay covers the new state.
   are not migrated. There is no save UI yet, so nothing persisted is affected.
 - Old `index.php` root files are not retired yet.
 
-## L4 - M2 planned (Restore loop)
+## L4 - M2 as-built
 
-Goal: signature compassion combat loop on the M1 walking sim. Find a host (compass) →
-tranq-subdue → hold-E administer (loud) → stabilize while swarm waves attack → greet.
-Escort/recruit/appeal is stubbed for M3 (host becomes `restored` and idles near player).
+Goal: the compassion combat loop on the M1 walking sim. Find a host (compass) -> tranq-subdue -> hold E to
+administer (loud) -> stabilize while swarm waves attack -> restored + greet. Escort/recruit/appeal stays M3:
+a restored host follows its rescuer at `restoredFollowDist` and leaves the sim beyond `restoredLeaveDist`.
+Built as planned with these deviations: one subsystem folder `src/engine/combat/` (no `ai/`); `bruteDarts`
+lives in `combat.hosts.brute.stunNeeded`; darts and purge shots are hitscan (projectiles are short-lived
+tracers for the view); the Haven heals and restocks the starter kit; wild hosts also hit lightly in melee.
+`world.gen.version` stays 1 and no RNG stream was added (STREAMS golden unchanged).
 
-Compassion rule: weapons that can kill only hit **swarm**; hosts take tranq/shove only.
+Compassion rule: weapons that can kill (purge, baton damage) only hit the **swarm**; hosts only take darts
+(stun) and baton shoves (stagger, no hp). A tranq ray ignores swarm bodies; a purge ray ignores host bodies.
 
-### State additions (plain JSON)
+### Engine state additions (plain JSON)
 
 ```
 state.combat = {
-  hosts: [host],
-  swarm: [unit],
-  projectiles: [proj],
-  gadgets: [gadget],
-  noise: [{x,z,r,loud,untilTick}],
-  heatByZone: { "zx,zz": 0-100 },
-  waves: [{hostId, wave, nextAt, done}]
+  hosts: [host], swarm: [unit],
+  projectiles: [{kind: dart|purge, hit, x0,y0,z0, x1,y1,z1, untilTick}],   // tracers only
+  gadgets: [{id, kind: flare, x,y,z, untilTick}],
+  noise: [{x, z, r, kind, by, untilTick}],              // max 32, life noise.lifeSec
+  heatByZone: {"zx,zz": 0-100},                         // per zone (zoneSize), cools once per second
+  waves: [{hostId, wave, atTick, done}],
+  spentNests: {nestId: "restored"|"lost"},              // a nest's host never respawns once resolved
+  stats: {restored, lost, swarmKilled, overwhelmed}
 }
-host = { id, kind: drifter|howler|brute, x,z,y, yaw, hp, maxHp,
+host = { id: ho_N, kind: drifter|howler|brute, nestId, chunk, homeX, homeZ, x,y,z, yaw, hp, maxHp,
          fsm: idle|patrol|investigate|chase|stunned|administering|stabilizing|restored|lost,
-         stunDarts, stunNeeded, alertTimer, targetPlayerId|null, phaseTimer }
-swarm unit = { id, kind: skitter|guard, x,z,y, yaw, hp, maxHp,
-               fsm: idle|investigate|chase|attack|distracted|lured|dead,
-               targetId|null, attackCd }
-player += { hp, maxHp, weapon: tranq|baton|purge, ammo: {tranq_dart, purge_canister},
-            gadget: flare|lure|stim|null, reloadTimer, aim: bool, fireCd,
-            administering: null|{hostId, t}, overwhelmed: bool }
+         stunDarts, stunNeeded, alertTimer, targetPlayerId, phaseTimer, tx, tz, memory, hitCd,
+         staggerTimer, lastDartTick, screamCd, rescuerId }
+unit = { id: sw_N, kind: skitter|guard, x,y,z, yaw, hp, maxHp,
+         fsm: idle|investigate|chase|attack|distracted|dead, targetId, tx, tz, memory, attackCd,
+         idleTimer, waveHostId }
+player += { hp, maxHp, weapon: tranq|baton|purge, mag: {tranq, purge}, ammo: {tranq_dart, purge_canister},
+            items: {flare, stim, antidote_vial}, gadget: flare|stim, reloadTimer, aim, fireCd, fireReq,
+            administerHeld, administering: null|{hostId, t}, overwhelmed, graceTimer, noiseCd,
+            lastNoiseTick, lastNoiseR, hurtTick }
 ```
 
-### Modules (new under `src/engine/combat/` or `src/engine/ai/`)
+`combat.core.migrate` adds `state.combat` and kits to pre-M2 states (`host.createHost({fromState})`).
 
-| File | Role |
-|------|------|
-| noise.js | emitNoise(state, evt); decay; query loudness at pos |
-| senses.js | canSee / canHear (cone + radius; crouch/rain/night modifiers) |
-| hosts.js | spawn from nearby uncured nests; FSM step; tranqHit; startAdminister; stabilize |
-| swarm.js | spawn waves on administer; FSM; takeDamage (purge/baton only) |
-| weapons.js | fire ray/projectile; reload; baton melee; compassion gates |
-| restore.js | orchestrate administer hold, stabilize timer, wave schedule, greet |
-| combat.js | tick glue called from host.tick |
+### Modules (`src/engine/combat/`, manifest order after `world/weather.js`)
 
-### Commands
+| File | API | Notes |
+|------|-----|-------|
+| combat.js | `A.combat.core`: `createState`, `equip`, `migrate`, `step`, `compassTarget`, helpers (`roll`, `moveUnit`, `seek`, `flee`, `keepOutOfHaven`, `lodFor`, `damagePlayer`, `targetable`, `nearestPlayer`) | tick glue; `roll(key)` = `mulberry32(hashSeed(key))()`, so spawns/kinds are keyed by seed + nest + tick, no stored RNG state |
+| noise.js | `emit`, `decay`, `heatAt`, `addHeat`, `hearMul`, `loudestHeard`, `zoneKey` | rain: `hearMul = 1 - rainHearMul * intensity` |
+| senses.js | `sightRange`, `canSee`, `canHear`, `seenPlayer` | proximity (always seen) / range / cone; crouch, night and rain scale sight; no line-of-sight through props |
+| weapons.js | `fire`, `startReload`, `setWeapon`, `useGadget`, `setGadget`, `stepPlayers`, `trace`, `traceAim`, `weaponRange`, `flareNear` | rays from the eye vs vertical-cylinder bodies; head = top `1 - headFrac` of the body; aim = full range, hip = `hipRange` |
+| hosts.js | `spawnAt`, `step` (spawn pass + think/act), `tranqHit`, `shove`, `stun`, `isWild`, `KINDS` | FSM per host, LOD (near think every 6 ticks, far every 30, far move every 4, staggered by id) |
+| swarm.js | `spawnAt`, `spawnWave`, `damage`, `step` | chase seen players or the wave's patient; flares distract; leash + idle despawn |
+| restore.js | `step`, `administerTarget`, `setHeld`, `loseHost`, `overwhelm` | administer hold, stabilize timer, wave schedule, restore/greet, overwhelmed |
 
-- `input` += `aim`, `fire`, `useGadget`, `weaponSlot` (or separate cmds)
-- `fire` (not leaderOnly): LMB — tranq if weapon tranq (hosts only), purge if purge (swarm only), baton if baton
-- `reload` (R): reloadTimer from balance
-- `setWeapon` (1-3): tranq / baton / purge
-- `useGadget` (Q): flare/lure/stim from inventory stub (start with starter kit)
-- `interact` while aiming at stunned host OR hold-E: start/continue administer (2.5 s); cancel if move away / release
-- Keep F for loot/nest; E preferred for cure (connector: hold KeyE)
+Other engine changes: `players.add` equips the starter kit; `stepMovement` disables sprint while aiming and
+scales speed by `aimSpeedMul`; `input` accepts `aim`; `host.tick` runs `combat.core.step` after weather.
 
-### Balance (data/balance.json)
+### Tick order (`combat.core.step`, after `weather.step`, before streaming)
 
-`restore.administerSec` 2.5, `stabilizeSec` 9, `tranqHeadMul` 1.5, `bruteDarts` 2,
-`swarmWaves` 2, `swarmPerWave` 4, `playerMaxHp` 100, `swarmContactDmg`, ranges, noise radii.
-Starter kit on join: tranq pistol + 12 darts, baton, 2 flares, 1 stim, 2 antidote (implicit for administer).
+`noise.decay` -> expire tracers/gadgets -> `weapons.stepPlayers` (hard-landing damage from this tick's movement
+events, grace/cooldown/reload timers, sprint noise every `sprintEverySec`, Haven heal + restock, queued
+`fire`) -> `restore.step` (patients first: stabilize countdown -> restored; then each player's administer
+hold; then due waves) -> `hosts.step` (spawn pass every `spawnEveryTicks`, FSMs) -> `swarm.step` ->
+players with `hp <= 0` are overwhelmed.
 
 ### Spawn
 
-When a chunk with uncured nests loads and hosts for that nest id are missing, spawn 1 host
-near the nest (kind from NEST/LOOT roll). Howlers raise heat on scream. Cap active hosts
-(e.g. 12) for perf.
+Every 30 ticks: despawn wild/stunned hosts whose chunk unloaded; restored hosts far from everyone leave
+(`host_departed`); then, while under `maxHosts` (12), spawn one host per uncured, unspent nest in loaded
+chunks (nearest to players first) that has none, skipping home chunks, within `hostSpawnOffset` of the nest
+and at least `spawnMinPlayerDist` from every player. Kind by `kindWeights` (drifter .6, howler .25, brute .15;
+tier-2 nests double the brute weight).
 
-### Tick order addendum
+### Host FSM
 
-After movement + weather: `noise.decay` → `combat.step` (hosts, swarm, projectiles, restore phases)
-→ apply player damage / overwhelmed → streaming.
+`idle`/`patrol` around home -> sees a player (cone + range, or within `proximity`) -> `chase` (+ `memory`
+`loseSightSec`); hears noise -> `investigate` the spot for `investigateSec`. Howlers scream once per
+`screamCooldownSec` on first sight (noise `howlerScream` 50 m + zone heat). Chasing hosts hit for `hitDmg`
+every `hitCd`. Darts: `stunDarts += 1` (head x `tranqHeadMul`); at `stunNeeded` -> `stunned` for `hostStunSec`
+(darts fade after `dartFadeSec`). Baton: `host_shoved` (pushed `shoveDist`, stagger `staggerSec`, no hp).
+Flares make wild hosts flee. Wild hosts and the swarm never enter the Haven.
 
-Overwhelmed (hp<=0): emit event, teleport to Haven origin, hp=half, lose nearby unsecured
-(administering/stabilizing) hosts as `lost`.
+### Restore loop
 
-### View / HUD
+1. Hold E within `administerRange` (2.5 m) of a stunned host with an antidote vial: `administering`
+   (`administer_start`, noise 45 m + heat, re-emitted every `administerEverySec`). Releasing E (`released`), leaving
+   `cancelRange` (`out_of_range`), or leaving Field / going down (`interrupted`) cancels
+   (`administer_cancel {reason}`), host back to `stunned`.
+2. After `administerSec` (2.5 s): vial consumed, `stabilizing` for `stabilizeSec` (9 s), patient hp full,
+   `swarmWaves` (2) scheduled at `waveAtSec` [1, 4.5] s, each `swarmPerWave` (4) + heat bonus, spawned on a
+   ring `waveRadius` [16, 22] m around the patient; a guard leads every wave from wave index 1.
+3. The swarm chases the rescuer or the patient (`patient_hurt`); patient hp 0 -> `lost` (`host_lost`).
+4. Timer done -> `restored`, nest marked spent, `host_restored` + `greet {line}` (from `restore.greetLines`).
+5. Player hp <= 0 -> `overwhelmed`: in-progress patients they rescued (or within `lostRadius` of where they
+   fell) are lost, respawn at the player's Haven spawn with half hp and `overwhelmedGraceSec` (3 s) of immunity.
 
-- Compass pip toward nearest non-restored host (and optional swarm threat pip)
-- Reticle states: empty / host / swarm / administer progress / stabilize vitals ring
-- Noise ring pulse when emitting
-- Host/swarm meshes (simple capsules/low-poly); stunned cyan; stabilizing pulse
-- Weapon name + ammo in HUD; "HOLD E" prompt when in range of stunned host
+### Weapons, gadgets, noise
 
-### Tests (T25+)
+| | Tranq (1) | Baton (2) | Purge (3) |
+|---|---|---|---|
+| Hits | hosts only (stun darts) | swarm damage 16, wild hosts shove | swarm only, 40 + splash 20 in 2.5 m |
+| Range | 40 aimed / 25 hip | 2.2 m, 80 deg arc | 28 aimed / 18 hip |
+| Mag / reload | 4 / 1.6 s | - | 3 / 2.2 s |
+| Noise | 9 m | 6 m | 20 m |
 
-- T25 host spawns near uncured nest; none in home/haven
-- T26 tranq stuns drifter in 1 dart; brute needs 2; purge does not damage hosts
-- T27 baton damages skitter, shoves host without hp loss
-- T28 administer hold 2.5s → stabilizing; cancel if player leaves range
-- T29 stabilize completes → restored; swarm waves spawn during stabilize
-- T30 noise from sprint/fire/administer raises investigate; rain reduces hearing
-- T31 player hp to 0 → overwhelmed respawn at haven; in-progress host lost
-- T32 compass target is nearest unrestored host
-- T12 replay still deterministic with combat state
+Empty mag + reserve -> auto reload; nothing left -> `no_ammo`. Gadgets: flare (thrown `throwDist` ahead,
+`flareSec` 12 s, swarm in `flareRadius` 10 m is `distracted`, wild hosts flee) and stim (+40 hp). Lure is
+reserved (`not_available`). Noise: sprint 12 m, landing 10 m, administer 45 m; units hear when
+`dist <= r * hear * hearMul`; heat raises wave size (`heatPerExtraSwarm`).
 
-Escort follow + appeal = M3 (restored hosts idle / face player only in M2).
+### Commands (none leaderOnly)
+
+`fire {}`, `reload {}`, `setWeapon {weapon}`, `useGadget {gadget?}`, `setGadget {gadget}`,
+`administer {hold: bool}`, plus `input.aim`. All need Field mode (`wrong_mode` otherwise). New events:
+`shot, swing, reload_start, reload_done, no_ammo, weapon_changed, gadget_used, resupplied, player_hurt,
+host_spawned, host_alerted, host_hit, host_stunned, host_shoved, host_woke, howler_scream, administer_start,
+administer_cancel, no_antidote, stabilize_start, swarm_wave, swarm_hit, swarm_killed, patient_hurt,
+host_restored, greet, host_lost, host_departed, overwhelmed`.
+
+### Balance (`data/balance.json`, mirrors synced)
+
+New sections `combat` (player hp, heal/restock, hard landing 10 hp per metre over 3 m, aim speed, spawn cap and
+cadence, per-kind host and swarm stats, weapons, starter kit, gadgets, senses, LOD), `restore` (administer,
+stabilize, waves, lost/restored behaviour, greet lines) and `noise` (radii, heat).
+
+### Connector / view
+
+- `input.js`: LMB `fire` (only while the pointer is locked, so the capturing click does not shoot; any click
+  in the canvas fallback), RMB held = `aim`, R reload, 1-3 weapons, Q use gadget, G cycle flare/stim, hold E
+  `administer {hold}` (key up / blur / Tab releases). Turning moved from Q/E to the arrow keys.
+- `hudConnector`: `vm.combat` (hp, weapon/mag/reserve/reload, gadget + counts, compass target, aim trace,
+  HOLD E prompt, administer and stabilize progress + patient vitals, noise and hurt flashes, overwhelmed,
+  stats) and combat toasts.
+- `worldConnector.combatView` -> `renderer.syncCombat`: plain draw records for hosts, swarm, flares, tracers.
+- `view/render/actors.js` (new): low-poly hosts (drifter/howler/brute colours and scale, purple growths;
+  stunned/administering/stabilizing cyan and slumped; restored warm colours without growths; lost grey
+  fading), ground ring for administer (cyan) and stabilize (colour by vitals, pulses when low), insectoid
+  skitters/guards (leg animation, hit flash, death puff), flares with glow + repel ring (no PointLight: an
+  extra light halved software-GL frame rate), dart/purge tracers, first-person weapon viewmodel with recoil,
+  baton swing and aim pose. CameraRig zooms FOV x0.72 while aiming. Canvas fallback draws dots and arcs.
+- HUD: health bar, weapon/ammo panel, compass strip (+-90 deg, N/E/S/W, host pip coloured by state, label with
+  kind/distance/state), HOLD E prompt with progress, STABILIZING panel with vitals, reticle colours (host,
+  patient, swarm, out of range), noise ring, hurt vignette, OVERWHELMED overlay, restored/lost counts.
+
+### Tests (`tests/engine/m2.test.js`)
+
+T25 spawns near uncured nests, cap, determinism, none at home, cured/spent nests skipped, unload despawn -
+T26 drifter 1 dart, brute 2, headshot multiplier, purge passes hosts and hits the skitter behind, darts pass
+the swarm - T27 baton damages a skitter, shoves a host without hp loss - T28 administer 2.5 s -> stabilizing;
+release / out of range cancel; no antidote - T29 waves at 1 s and 4.5 s with a guard, restored + greet +
+spent nest + follow; a patient can be lost - T30 sprint/fire/administer noise -> investigate; rain masks
+hearing; sight cone - T31 hard-landing damage, overwhelmed respawn with half hp, patient lost, grace - T32
+compass nearest unrestored host - T33 combat commands not leaderOnly, validated, 4000-tick replay
+deterministic and JSON-clean - T34 reload, empty mag, aim speed/range, stim, flare repel, Map refusal, Haven
+restock. All 34 tests (T01-T34) pass.
+
+### Known M2 gaps
+
+- Sight ignores props (no line of sight through trees/buildings); units steer straight (no flow field) and
+  do not collide with players or each other.
+- Darts are hitscan; lure, gadget wheel, inventory UI, Spitter/Broodmother, escort/appeal are later stages.
+- A restored host only follows its rescuer; it is not yet a survivor/recruit (M3).
+- Waves are hard against a lone player (swarm keeps attacking after the restore until it loses interest or
+  is killed); balance numbers are first-pass.
+- Haven restocking is free and unlimited (placeholder for M4 economy); it also toasts after every shot fired
+  inside the Haven.
+- Old `index.php` root files are not retired yet.
+
