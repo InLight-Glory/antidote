@@ -26,11 +26,13 @@
       weather: A.world.weather.createState(worldSeed),
       combat: A.combat.core.createState(),
       base: null,
+      zones: null,
       meta: { saveVersion: A.base.core.SAVE_VERSION },
       marks: {},
       ids: {}
     };
     st.base = A.base.core.createState(st);
+    st.zones = A.world.zones.createState(st);
     return st;
   }
 
@@ -40,6 +42,7 @@
     if (o.fromState) {
       A.combat.core.migrate(state);
       A.base.core.migrate(state);
+      A.world.zones.migrate(state);
     }
     var bus = A.events.createEventBus();
     var log = [];
@@ -103,6 +106,7 @@
       events = events.concat(A.world.weather.step(state, dt));
       events = events.concat(A.combat.core.step(state, dt, events));
       events = events.concat(A.base.core.step(state, dt, events));
+      events = events.concat(A.world.zones.step(state, dt, events));
       events = events.concat(A.world.chunks.stepStreaming(state));
       emitAll(events);
       bus.emit('tick', { tick: state.tick });

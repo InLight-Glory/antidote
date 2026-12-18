@@ -222,6 +222,7 @@
   function applyChunkState(spec, e) {
     var taken = (e && e.taken) || [];
     var cured = (e && e.cured) || [];
+    var looted = (e && e.poiLooted) || [];
     var out = {};
     for (var k in spec) if (Object.prototype.hasOwnProperty.call(spec, k)) out[k] = spec[k];
     out.loot = [];
@@ -230,6 +231,11 @@
     for (var j = 0; j < spec.nests.length; j++) {
       var n = spec.nests[j];
       out.nests.push({ id: n.id, x: n.x, z: n.z, tier: n.tier, cured: cured.indexOf(n.id) >= 0 });
+    }
+    out.pois = [];
+    for (var q = 0; q < spec.pois.length; q++) {
+      var pz = spec.pois[q];
+      out.pois.push({ id: pz.id, kind: pz.kind, x: pz.x, z: pz.z, rot: pz.rot, looted: looted.indexOf(pz.id) >= 0 });
     }
     return out;
   }
@@ -325,7 +331,7 @@
 
   function createWorldState() {
     var w = B().world;
-    return { haven: { x: 0, z: 0, radius: w.havenRadius }, loaded: [], chunkState: {}, solids: [], stream: { radius: 0, clusters: 0, sig: '' } };
+    return { haven: { x: 0, z: 0, radius: w.havenRadius }, loaded: [], chunkState: {}, solids: [], buildings: [], stream: { radius: 0, clusters: 0, sig: '' } };
   }
 
   function stepStreaming(state) {

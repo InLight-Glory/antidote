@@ -176,18 +176,51 @@
       var list = state.marks[cmd.playerId] = state.marks[cmd.playerId] || [];
       list.push({ x: Math.round(cmd.payload.x * 10) / 10, z: Math.round(cmd.payload.z * 10) / 10 });
       if (list.length > 8) list.shift();
-      return { ok: true };
+      var events = [];
+      if (state.zones) A.world.zones.scoutMark(state, cmd.payload.x, cmd.payload.z, cmd.playerId, events);
+      return { ok: true, events: events };
     }
   });
 
+  // Loot crate / nest first (M0), then a POI interior, then a stockpile deposit (M4).
   register({
     type: 'interact',
     leaderOnly: false,
     validate: function () { return null; },
     apply: function (state, cmd) {
       var res = A.world.chunks.interact(state, cmd.playerId);
-      if (res.ok) A.base.core.onInteract(state, res.events);
-      return res;
+      if (res.ok) { A.base.core.onInteract(state, res.events); return res; }
+      if (res.reason !== 'nothing_here') return res;
+      var pl = A.session.players.byId(state, cmd.playerId);
+      var poi = A.world.poi.interact(state, pl);
+      if (poi && poi.ok) return poi;
+      var dep = A.world.build.deposit(state, pl);
+      if (dep && dep.ok) return dep;
+      return poi || dep || res;
+    }
+  });
+
+  // ---- M4 Map building placement. Leader only, from Map mode; validity in world.build.check. ----
+
+  register({
+    type: 'mapPlace',
+    leaderOnly: true,
+    validate: function (p) {
+      var lim = A.dataApi.bal('world.limit');
+      if (A.world.build.KINDS.indexOf(p.kind) < 0) return 'bad_payload';
+      return finiteIn(p.x, -lim, lim) && finiteIn(p.z, -lim, lim) ? null : 'bad_payload';
+    },
+    apply: function (state, cmd) {
+      return A.world.build.place(state, A.session.players.byId(state, cmd.playerId), cmd.payload);
+    }
+  });
+
+  register({
+    type: 'mapCancel',
+    leaderOnly: true,
+    validate: function (p) { return typeof p.id === 'string' && p.id.length < 32 ? null : 'bad_payload'; },
+    apply: function (state, cmd) {
+      return A.world.build.cancel(state, A.session.players.byId(state, cmd.playerId), cmd.payload.id);
     }
   });
 

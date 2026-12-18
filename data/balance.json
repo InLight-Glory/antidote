@@ -237,6 +237,51 @@
       "traits": ["steady", "quiet", "hopeful", "wary", "cheerful", "stubborn"]
     }
   },
+  "zones": {
+    "startInfestation": 40,
+    "perTier": 10,
+    "rollMax": 15,
+    "restoreAt": 50,
+    "thrivingAt": 10,
+    "thrivingSurvivors": 5,
+    "revertFloor": 40,
+    "cureHost": 12,
+    "cureNest": 8,
+    "swarmKill": 1,
+    "contestDecayPerSec": 0.02,
+    "restoredDecayPerSec": 0.05,
+    "hotAt": 50,
+    "hotRisePerSec": 0.02,
+    "scoutAdjacent": 1
+  },
+  "buildings": {
+    "maxBuildings": 32,
+    "havenMargin": 4,
+    "kinds": {
+      "beacon": { "name": "Beacon", "cost": { "scrap": 3, "wood": 2 }, "radius": 0.8, "hp": 300 },
+      "stockpile": { "name": "Stockpile", "cost": { "wood": 2 }, "radius": 1.2, "depositRange": 3 },
+      "outpost_marker": { "name": "Outpost marker", "cost": { "scrap": 1 }, "radius": 0.5 }
+    }
+  },
+  "beacon": {
+    "firstWaveSec": 6,
+    "waveEverySec": 40,
+    "swarmPerWave": 3,
+    "nightExtra": 3,
+    "heatPerExtraSwarm": 34,
+    "waveRadius": [18, 24],
+    "attendDist": 60,
+    "unattendedDmgPerUnit": 6,
+    "plantHeat": 20,
+    "waveHeat": 5,
+    "minHoldSec": 60,
+    "lowAt": 0.3
+  },
+  "poi": {
+    "interactRange": 2.0,
+    "rolls": { "shack": [1, 2], "watchtower": [1, 3], "depot": [2, 3] },
+    "rareChance": { "shack": 0.2, "watchtower": 0.35, "depot": 0.3 }
+  },
   "difficulty": {
     "nestCapBase": 3,
     "nestCapPerLevel": 1,

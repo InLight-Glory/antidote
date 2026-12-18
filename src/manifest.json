@@ -35,6 +35,10 @@
     "src/engine/base/appeal.js",
     "src/engine/base/survivors.js",
     "src/engine/base/base.js",
+    "src/engine/world/zones.js",
+    "src/engine/world/beacon.js",
+    "src/engine/world/build.js",
+    "src/engine/world/poi.js",
     "src/engine/core/host.js"
   ],
   "net": [

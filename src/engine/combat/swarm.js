@@ -57,6 +57,28 @@
     return n;
   }
 
+  // A beacon contest wave (M4): n units on a ring around the beacon, converging on it; at night the
+  // first unit is a guard.
+  function spawnBeaconWave(state, b, wave, n, night, events) {
+    var bc = A.dataApi.balance().beacon;
+    var count = Math.max(0, Math.min(n, C().maxSwarm - state.combat.swarm.length));
+    var base = K().roll(b.id + '|bwave|' + wave) * Math.PI * 2;
+    for (var i = 0; i < count; i++) {
+      var a = base + i * Math.PI * 2 / count;
+      var rad = bc.waveRadius[0] + K().roll(b.id + '|bwave|' + wave + '|' + i) * (bc.waveRadius[1] - bc.waveRadius[0]);
+      var x = b.x + Math.cos(a) * rad, z = b.z + Math.sin(a) * rad;
+      var u = spawnAt(state, night && i === 0 ? 'guard' : 'skitter', x, z, { waveHostId: b.id, yaw: K().yawTo(b.x - x, b.z - z) });
+      setChase(u, b.id, b.x, b.z, 0);
+    }
+    return count;
+  }
+
+  function beaconById(state, id) {
+    if (!id || !A.world.build) return null;
+    var b = A.world.build.byId(state, id);
+    return b && A.world.beacon.isLive(state, b) ? b : null;
+  }
+
   function damage(state, u, amount, p, events) {
     if (u.hp <= 0) return false;
     u.hp = Math.max(0, u.hp - amount);
@@ -85,10 +107,13 @@
       } else {
         var th = hostById(state, u.targetId);
         if (th && RESTORING[th.fsm]) return;
+        if (beaconById(state, u.targetId)) return;
       }
     }
     var wh = hostById(state, u.waveHostId);
     if (wh && RESTORING[wh.fsm]) { setChase(u, wh.id, wh.x, wh.z, 0); return; }
+    var wb = beaconById(state, u.waveHostId);
+    if (wb) { setChase(u, wb.id, wb.x, wb.z, 0); return; }
     var n = A.combat.noise.loudestHeard(state, u.x, u.z, dm.hear, u.id);
     if (n) {
       u.fsm = 'investigate';
@@ -120,15 +145,20 @@
     if (u.fsm === 'chase' || u.fsm === 'attack') {
       var tp = A.session.players.byId(state, u.targetId);
       var th = tp ? null : hostById(state, u.targetId);
+      var tb = tp || th ? null : beaconById(state, u.targetId);
       var isHost = !!th;
-      var t = tp || th;
+      var t = tp || th || tb;
       if (!t || (tp && !K().targetable(tp)) || (th && !RESTORING[th.fsm])) { u.fsm = 'idle'; u.targetId = null; return; }
-      if (isHost || u.memory > 0) { u.tx = t.x; u.tz = t.z; }
-      var reach = dm.attackRange + (isHost ? C().hosts[th.kind].radius : A.dataApi.bal('movement.capsuleRadius'));
+      if (isHost || tb || u.memory > 0) { u.tx = t.x; u.tz = t.z; }
+      var reach = dm.attackRange + (isHost ? C().hosts[th.kind].radius
+        : tb ? A.world.build.def('beacon').radius : A.dataApi.bal('movement.capsuleRadius'));
       if (K().dist(u.x, u.z, t.x, t.z) <= reach) {
         u.fsm = 'attack';
         u.yaw = K().yawTo(t.x - u.x, t.z - u.z);
-        if (u.attackCd <= 0) attack(state, u, t, isHost, events);
+        if (u.attackCd <= 0) {
+          if (tb) { u.attackCd = dm.attackCd; A.world.beacon.damage(state, tb, dm.dmg, u.id, events); }
+          else attack(state, u, t, isHost, events);
+        }
         return;
       }
       u.fsm = 'chase';
@@ -169,6 +199,7 @@
     KINDS: KINDS.slice(),
     spawnAt: spawnAt,
     spawnWave: spawnWave,
+    spawnBeaconWave: spawnBeaconWave,
     damage: damage,
     step: step
   };
