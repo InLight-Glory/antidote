@@ -324,8 +324,9 @@ PART F. ROADMAP (each milestone ends playable)
   M4  [BUILT]   Zones & the Map: zone grid, infestation/heat, beacon capture,
                 live top-down Map view with building placement, POI buildings.
                 (as-built: docs/iceberg.md "L4 - M4 as-built"; tests T44-T50)
-  M5  [PLANNED] Base build + tower defense: isometric Defense view, walls/
+  M5  [BUILT]   Base build + tower defense: isometric Defense view, walls/
                 turrets/traps, raid pathing, forecast, economy.
+                (as-built: docs/iceberg.md "L4 - M5 as-built"; tests T51-T57)
   M6  [PLANNED] Survivors RTS: roles, Map-view orders, tactical pause rules,
                 squad wheel, morale, alerts, persistent deaths.
   M7  [PLANNED] RPG layer: creation, XP, 4 skill trees, gear, quests.

@@ -1,6 +1,6 @@
 # antidote
 
-**Project: antidote2.** Status: FPR overhaul, stage S4 / milestone M4 **BUILT** (S0-S3 / M0-M3 before it).
+**Project: antidote2.** Status: FPR overhaul, stage S5 / milestone M5 **BUILT** (S0-S4 / M0-M4 before it).
 ANTIDOTE is being rebuilt in this folder as a First-Person Restorer (FPR). The
 current playable entry (`index.html`) is the first-person restore loop on the new
 pure, deterministic, multiplayer-ready engine. The previous antidote2 FPS
@@ -96,13 +96,29 @@ Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.m
   contest (waves, destroy, hold to dawn, thriving), POI loot-once and persistence, save/load and a
   deterministic Map replay.
 
+## FPR M5 - what is built (Base build + tower defense)
+
+- **Defense view** (B): leader only, and only while standing near the HQ (or a restored-zone outpost
+  marker). Elevated iso camera with RMB pan, wheel zoom, H recentre. Leaving the outpost range forces
+  Field.
+- The leader places **walls, gates, dart/purge turrets, flare towers, repel plates and flare mines**
+  (keys 1-7). Costs come from the stockpile then the stash. Walls/gates become collision solids; X
+  removes a defense piece under the cursor (no refund).
+- **Turrets** auto-fire the swarm only (never hosts). Flare towers pulse flares; mines and plates shove
+  swarm away on contact.
+- **Night raids**: at dawn a forecast names tonight's side (weakest wall arc) and strength; at dusk the
+  swarm attacks that side (or deals abstract damage if nobody is nearby). Walls and the **HQ core**
+  (500 HP) take damage; a dawn report follows. Raid swarm may cross the Haven ring.
+- HUD shows HQ core HP, tonight's forecast / active raid, and the fortify palette.
+- 7 more tests (T51-T57). Full suite is T01-T57.
+
 ## Run tests (Node 18+, no npm install)
 
 ```bash
 node tools/sync-data.js            # regenerate data/*.json.js mirrors + data/_hash.json.js
 node tools/sync-data.js --check    # fails if mirrors are stale
 node tools/make-golden-rng.js      # only when intentionally changing the RNG
-node tests/run.js                  # T01-T50, must be ALL PASS
+node tests/run.js                  # T01-T57, must be ALL PASS
 node tests/run.js T12              # run tests whose name contains "T12"
 ```
 
@@ -140,7 +156,8 @@ Click the 3D view in Field to capture the mouse (pointer lock); Esc releases it 
 | L | pass leadership |
 | M | Map view (everyone): RMB drag pan, wheel zoom, H recentre, P scouts the zone under the cursor |
 | 1 / 2 / 3 (Map, leader) | pick Beacon / Stockpile / Outpost marker; click to place; 0 or Esc clears; X removes the building under the cursor |
-| B | Defense view (leader only; others are refused) |
+| B | Defense view (leader near HQ / restored outpost only) |
+| 1-7 (Defense, leader) | Wall / Gate / Dart turret / Purge turret / Flare tower / Repel plate / Flare mine; click to place; X removes |
 | F | interact: take loot into the backpack / cure nest (M0 placeholder) / search a POI building / deposit at a Stockpile |
 | I | inventory: backpack, stash (at the Stash), crafting (at the Workshop) |
 | Esc | menu: resume / save / load / quit (closes the inventory first) |

@@ -1,6 +1,6 @@
 # ANTIDOTE - Iceberg (architecture L1-L4)
 
-Project: **antidote2**. Status: **S4 / M4 BUILT** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
+Project: **antidote2**. Status: **S5 / M5 BUILT** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
 Rules: `docs/STANDARDS.md`. Stages: `docs/STAGES.md`. Design summary: `docs/ANTIDOTE_OVERHAUL_SUMMARY.md`.
 
 ---
@@ -28,8 +28,8 @@ View  ->  Connector  ->  [Transport]  ->  Engine (session host)  ->  Data
 
 Engine subsystems: **core** (rng, events, ids, data, clock, commands, host), **session** (players,
 permissions, commandset), **world** (chunks, collision, weather), **combat** (noise, senses, weapons, hosts,
-swarm, restore; M2), **base** (outpost, inventory, craft, appeal, survivors; M3); M4 adds zones, beacon,
-build and poi to **world**. Later stages add TD, RTS orders, rpg.
+swarm, restore; M2), **base** (outpost, inventory, craft, appeal, survivors, raid; M3/M5); M4 adds zones,
+beacon, build and poi to **world**; M5 adds defense fortifications. Later stages add RTS orders, rpg.
 
 ## L3 - Module map and data flow
 
@@ -42,7 +42,7 @@ src/engine/world/         chunks collision weather zones beacon build poi (zones
 src/engine/combat/        combat noise senses weapons hosts swarm restore
 src/engine/base/          outpost inventory craft appeal survivors base
 src/net/                  LocalTransport
-src/connector/            dataConnector sessionConnector input worldConnector hudConnector mapConnector saveConnector app
+src/connector/            dataConnector sessionConnector input worldConnector hudConnector mapConnector defenseConnector saveConnector app
 src/view/render/          cameraRig weatherFx actors mapLayer renderer
 src/view/ui/              hud panels title harness.css
 tools/                    load-engine sync-data make-golden-rng
@@ -71,6 +71,7 @@ Input flow: key event -> `connector/input` -> `session.send(playerId, type, payl
 | worldConnector | `state.world.loaded`, `chunkState`, `worldSeed`, `state.combat` | `generateChunk` + `applyChunkState`, `collision.solidsForSpec`, renderer add/remove, `syncCombat(combatView)` | renderer (actors) |
 | hudConnector | snapshot state | view-model (+ view, grounded, vaulting, weather, `combat`, `base`, `zones`), toast text | hud, panels, renderer |
 | mapConnector | snapshot state, viewport mouse, Map keys (via input `mapKey`) | `mapPlace`, `mapCancel`, `markPoi` at the cursor; `vm.map` (camera, ghost from `build.check`, hover, palette) | hud (palette), renderer (mapLayer, camera) |
+| defenseConnector | snapshot state, viewport mouse, Defense keys (via input `defenseKey`) | `defPlace`, `defCancel`; `vm.defense` (camera, ghost from `defense.check`, hover, palette, raid) | hud (fortify palette), renderer (mapLayer, iso camera) |
 | app | everything above | boot (`?load=1` continues the save), frame loop, pointer lock on viewport click in Field (not while a panel is open), panel actions -> `invMove` / `craft` / save / load, `ANTIDOTE.app` debug handle | all |
 
 ## L4 - M0 as-built
@@ -776,3 +777,75 @@ stop after it is destroyed. **50/50 tests pass** (T01-T50).
   zones beyond the loaded area show as tiles only once created.
 - Haven restock is still free; resources for beacons come from the stash / stockpile.
 - Old `index.php` root files are not retired yet.
+
+## L4 - M5 as-built
+
+Goal: the leader fortifies the HQ from the isometric **Defense** view and survives **night raids**.
+Defensive pieces share `state.world.buildings` with Map buildings. A dawn **forecast** names tonight's
+raid side and strength; dusk starts the raid; dawn ends it with a report.
+
+Built as planned with these deviations:
+- Gates use the same blocking solid as walls (no open/close, no player-pass).
+- Turret ammo is free (cooldown-limited); no stockpile ammo drain.
+- HQ always forecasts (no Watchtower module gate). M5 raids always target the HQ outpost.
+- Raid side wedge is the cardinal of each wall relative to the HQ (not a strict 90° sector filter beyond
+  `sideOf`).
+- `buildings.maxBuildings` raised to 96; defense pieces also capped by `defense.maxPieces` (64).
+- Camera is elevated perspective iso (not true ortho), with pan/zoom from `vm.defense.camera`.
+
+### State / modules
+
+- `state.base.hq.hp` / `maxHp` (`balance.defense.hqHp` = 500).
+- `state.raid` = `{ forecast, active, lastReport, stats }` from `base/raid.js`.
+- `world/defense.js`: check/place/cancel, solids sync (`def:<id>` boxes), turret/trap step.
+- `base/outpost.js`: `list` / `nearest` / `nearOutpost` / `canAccessDefense` (HQ + restored/thriving
+  `outpost_marker`).
+- Defense access: leader + within `accessRange` (28 m). Leaving range while in Defense forces Field.
+- Tick order: clock events -> ... zones -> `raid.step(clockEv)` -> `defense.step` -> streaming.
+- Raid swarm may cross the Haven ring; other swarm still cannot.
+
+### Defense kinds
+
+| Kind | Cost (stockpile then stash) | Role |
+|------|------------------------------|------|
+| wall | 2 wood + 1 scrap | perimeter, hp 120, solid |
+| gate | 1 wood + 2 scrap | weaker wall, hp 80, solid |
+| dart_turret | 3 scrap + 1 wood | auto dmg vs swarm |
+| purge_turret | 4 scrap + 1 metal | heavier auto dmg |
+| flare_tower | 2 scrap + 2 wood | periodic flare pulse |
+| repel_plate | 2 scrap | contact flare shove |
+| flare_mine | 1 scrap + 1 wood | one-shot flare, removed |
+
+### Commands / events
+
+- `defPlace` / `defCancel` **leaderOnly**, Defense mode. Reasons: `wrong_mode`, `not_near_outpost`,
+  `too_far`, `blocked`, `cant_afford`, `too_many`, `bad_kind`, …
+- Events: `defense_placed`, `defense_removed`, `raid_forecast`, `raid_start`, `raid_wave`, `wall_hit`,
+  `wall_breached`, `hq_hit`, `hq_breached`, `raid_end`, `turret_shot`, `trap_trigger`.
+
+### Raid loop
+
+1. Dawn (or tick 1 day): forecast for HQ — weakest side (least wall hp) + strength 1-3.
+2. Dusk: start raid; attended (player within 50 m) spawns swarm on that side (`waveHostId=raid:hq`);
+   unattended applies `unattendedDmgPerSec` to walls then core.
+3. Units seek walls on the raid side, then HQ core; walls/core take swarm attack damage.
+4. Dawn: despawn raid swarm, `raid_end` report, next forecast. HQ breach clamps hp to 1 after the event.
+
+### Connector / view
+
+- `defenseConnector.js`: tools 1-7, LMB place, X remove, RMB pan, wheel zoom, H recentre; `vm.defense`.
+- CameraRig Defense uses `defCam`; mapLayer draws walls/turrets/traps + Defense ghost; HUD Defense
+  palette + HQ core / forecast / active raid card.
+- `input.js` routes `defenseKey` before Map keys.
+
+### Tests (`tests/engine/m5.test.js`)
+
+T51 access + leave-range Field — T52 place/cancel/costs/solids/Map refuse — T53 turrets vs swarm only,
+mine trigger — T54 weak-side forecast + raid targets walls — T55 breach + unattended — T56 dawn report,
+save migrate — T57 scripted replay deterministic. **57/57 tests pass** (T01-T57).
+
+### Known M5 gaps
+
+- No survivor manning / orders (M6). No true ortho camera. No gate open/close. No multi-outpost raids.
+- No zone regression on HQ breach. Beacon contests still ignore walls.
+- Repair = remove + rebuild. Fullscreen Defense stays M9.
