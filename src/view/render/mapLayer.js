@@ -161,6 +161,22 @@
         part(body, geo.box, mats.woodDark, 0.55, 0.35, -0.3, 0.8, 0.7, 0.8);
         part(body, geo.box, mats.wood, 0.1, 0.35, 0.6, 0.8, 0.7, 0.7);
         part(body, geo.box, mats.woodDark, -0.2, 1.05, -0.2, 0.75, 0.6, 0.75);
+      } else if (b.kind === 'wall' || b.kind === 'gate') {
+        part(body, geo.box, mats.woodDark, 0, 1.1, 0, 1.1, 2.2, 1.1);
+        if (b.kind === 'gate') part(body, geo.box, mats.metal, 0, 1.0, 0.55, 0.9, 1.6, 0.08);
+      } else if (b.kind === 'dart_turret' || b.kind === 'purge_turret') {
+        part(body, geo.cyl, mats.metal, 0, 0.45, 0, 0.55, 0.9, 0.55);
+        part(body, geo.box, b.kind === 'purge_turret' ? mats.tarp : mats.dark, 0, 1.15, 0.35, 0.35, 0.35, 0.9);
+        part(body, geo.orb, mats.flag, 0, 1.55, 0, 0.45, 0.45, 0.45);
+      } else if (b.kind === 'flare_tower') {
+        part(body, geo.cyl, mats.wood, 0, 1.4, 0, 0.12, 2.8, 0.12);
+        part(body, geo.orb, mats.flag, 0, 2.9, 0, 0.7, 0.7, 0.7);
+      } else if (b.kind === 'repel_plate') {
+        part(body, geo.box, mats.metal, 0, 0.06, 0, 1.6, 0.12, 1.6);
+        part(body, geo.cyl, mats.flag, 0, 0.2, 0, 0.35, 0.2, 0.35);
+      } else if (b.kind === 'flare_mine') {
+        part(body, geo.cyl, mats.dark, 0, 0.12, 0, 0.4, 0.24, 0.4);
+        part(body, geo.orb, mats.flag, 0, 0.35, 0, 0.35, 0.35, 0.35);
       } else {
         part(body, geo.cyl, mats.wood, 0, 1.5, 0, 0.07, 3, 0.07);
         part(body, geo.box, mats.flag, 0.45, 2.65, 0, 0.9, 0.55, 0.03);
@@ -175,7 +191,7 @@
 
     var BEACON_COL = { contested: 0xffc46b, restored: 0xffe28a, thriving: 0x7cf0b0 };
 
-    function updateBuildings(list, mapMode, camH, t) {
+    function updateBuildings(list, mapMode, defMode, camH, t) {
       var seen = {};
       for (var i = 0; i < list.length; i++) {
         var b = list[i];
@@ -184,8 +200,8 @@
         r.g.position.set(b.x, ground(b.x, b.z), b.z);
         var s = mapMode ? MAP_SCALE : 1;
         r.body.scale.set(s, s, s);
-        r.ring.visible = mapMode || b.kind === 'beacon';
-        r.ring.scale.set(mapMode ? 6 : 2.2, 1, mapMode ? 6 : 2.2);
+        r.ring.visible = mapMode || defMode || b.kind === 'beacon' || !!b.defense;
+        r.ring.scale.set(mapMode ? 6 : (defMode ? 3.2 : 2.2), 1, mapMode ? 6 : (defMode ? 3.2 : 2.2));
         if (b.kind === 'beacon') {
           var col = b.underAttack && Math.floor(t * 6) % 2 ? 0xff4d4d : (BEACON_COL[b.zoneState] || 0xffc46b);
           r.top.material.color.setHex(col);
@@ -194,10 +210,16 @@
           r.top.rotation.y = t * 1.5;
           r.ringMat.color.setHex(col);
           r.ringMat.opacity = b.live && b.hp !== null ? 0.35 + 0.55 * b.hp / b.maxHp : 0.8;
+        } else if (b.defense) {
+          var hpFrac = b.maxHp ? b.hp / b.maxHp : 1;
+          r.ringMat.color.setHex(hpFrac < 0.35 ? 0xff4d4d : (b.wall ? 0x8b6b4a : 0x56a8f5));
+          r.ringMat.opacity = 0.35 + 0.5 * hpFrac;
         } else {
           r.ringMat.color.setHex(b.kind === 'stockpile' ? 0xf2c94c : 0x56a8f5);
         }
-        var text = mapMode ? b.name + (b.kind === 'beacon' && b.live ? ' ' + Math.round(b.hp) + '/' + b.maxHp : '') : '';
+        var text = (mapMode || defMode)
+          ? b.name + (b.hp !== null && b.maxHp ? ' ' + Math.round(b.hp) + '/' + b.maxHp : '')
+          : '';
         if (text !== r.labelText) {
           if (r.label) { r.g.remove(r.label); disposeSprite(r.label); r.label = null; }
           if (text) {
@@ -247,9 +269,11 @@
 
     function update(vm, cameraKind, camH, t) {
       var mapMode = cameraKind === 'map';
+      var defMode = cameraKind === 'defense';
       updateZones(vm.zones, mapMode, camH);
-      updateBuildings(vm.zones ? vm.zones.buildings : [], mapMode, camH, t);
-      updateGhost(mapMode && vm.map ? vm.map.ghost : null);
+      updateBuildings(vm.zones ? vm.zones.buildings : [], mapMode, defMode, camH, t);
+      var ghostSrc = mapMode && vm.map ? vm.map.ghost : (defMode && vm.defense ? vm.defense.ghost : null);
+      updateGhost(ghostSrc);
     }
 
     return { update: update };

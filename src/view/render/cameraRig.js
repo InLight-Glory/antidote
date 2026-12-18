@@ -56,9 +56,10 @@
       camera.rotation.set(p.pitch, p.yaw, 0);
     }
 
-    // p = engine player from the snapshot; mapCam = {x, z, height} (pan/zoom) from vm.map.
+    // p = engine player from the snapshot; mapCam = {x, z, height} from vm.map;
+    // defCam = {x, z, height} from vm.defense (iso pan/zoom).
     // Returns the camera kind used.
-    function update(p, dt, mapCam) {
+    function update(p, dt, mapCam, defCam) {
       if (p.mode === 'map') {
         setKind('map');
         var mx = mapCam ? mapCam.x : p.x, mz = mapCam ? mapCam.z : p.z;
@@ -66,8 +67,11 @@
         camera.lookAt(mx + NUDGE, p.y, mz);
       } else if (p.mode === 'defense') {
         setKind('defense');
-        camera.position.set(p.x + 38, p.y + 42, p.z + 38);
-        camera.lookAt(p.x, p.y, p.z);
+        var dx = defCam ? defCam.x : p.x, dz = defCam ? defCam.z : p.z;
+        var h = defCam ? defCam.height : 70;
+        var pull = h * 0.85;
+        camera.position.set(dx + pull + NUDGE, p.y + h, dz + pull + NUDGE);
+        camera.lookAt(dx + NUDGE, p.y, dz);
       } else if (p.view === 'third') {
         setKind('third');
         thirdPerson(p, dt);

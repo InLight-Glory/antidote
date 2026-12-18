@@ -38,13 +38,20 @@
     already_looted: 'already searched',
     nothing_to_deposit: 'no resources in your backpack',
     locked: 'a restored zone keeps its beacon',
-    no_building: 'no building there'
+    no_building: 'no building there',
+    not_near_outpost: 'stand near the HQ (or a restored outpost) to open Defense',
+    too_far: 'outside the outpost build radius',
+    bad_kind: 'cannot remove that here'
   };
 
   var ZONE_NAMES = ['Ashfield', 'Cold Hollow', 'Rustwater', 'Pinefall', 'Grey Acre', 'Lantern Rise', 'Briar Flats', 'Stillbrook',
     'Copper Vale', 'Hushwood', 'Mire End', 'Old Quarry', 'Saltmarsh', 'Thornridge', 'Wren Moor', 'Emberlea'];
   var ZONE_STATE_LABEL = { infested: 'INFESTED', contested: 'CONTESTED', restored: 'RESTORED', thriving: 'THRIVING' };
   var BUILDING_NAMES = { beacon: 'Beacon', stockpile: 'Stockpile', outpost_marker: 'Outpost marker' };
+  var DEFENSE_NAMES = {
+    wall: 'Wall', gate: 'Gate', dart_turret: 'Dart turret', purge_turret: 'Purge turret',
+    flare_tower: 'Flare tower', repel_plate: 'Repel plate', flare_mine: 'Flare mine'
+  };
   var POI_NAMES = { shack: 'shack', watchtower: 'watchtower', depot: 'depot' };
 
   var WEAPON_NAMES = { tranq: 'Tranq pistol', baton: 'Baton', purge: 'Purge launcher' };
@@ -223,10 +230,14 @@
     var cfg = A.dataApi.balance();
     var buildings = (state.world.buildings || []).map(function (b) {
       var z = Z.get(state, b.zone);
+      var defKind = A.world.defense && A.world.defense.isDefenseKind(b.kind);
       return {
-        id: b.id, kind: b.kind, name: BUILDING_NAMES[b.kind] || b.kind, x: b.x, y: b.y, z: b.z, zone: b.zone,
+        id: b.id, kind: b.kind,
+        name: (defKind ? DEFENSE_NAMES[b.kind] : BUILDING_NAMES[b.kind]) || b.kind,
+        x: b.x, y: b.y, z: b.z, zone: b.zone,
         hp: b.hp === undefined ? null : b.hp, maxHp: b.maxHp === undefined ? null : b.maxHp,
         zoneState: z ? z.state : null, live: A.world.beacon.isLive(state, b),
+        defense: !!defKind, wall: !!(defKind && A.world.defense.isWall(b.kind)),
         underAttack: !!(z && z.beacon && z.beacon.id === b.id && z.beacon.lastHitTick >= 0 && state.tick - z.beacon.lastHitTick < state.hz * 1.5)
       };
     });
@@ -344,6 +355,39 @@
     }
   }
 
+  // Defense / raid toasts (M5). Turret shots are silent; breaches and forecasts are loud.
+  function formatDefense(e, state, session) {
+    switch (e.type) {
+      case 'defense_placed':
+        return { text: nameOf(state, e.playerId) + ' built a ' + (DEFENSE_NAMES[e.kind] || e.kind), kind: 'good' };
+      case 'defense_removed':
+        return { text: (DEFENSE_NAMES[e.kind] || e.kind) + ' removed', kind: 'info' };
+      case 'raid_forecast':
+        return { text: 'Watchtower: tonight\'s raid from the ' + e.side + ' (strength ' + e.strength + ', ' + e.size + ' swarm)', kind: 'warn' };
+      case 'raid_start':
+        return { text: 'RAID! Swarm from the ' + e.side + ' - strength ' + e.strength, kind: 'warn' };
+      case 'raid_wave':
+        return e.unattended ? { text: 'Unattended raid grinding the ' + e.side + ' perimeter', kind: 'warn' }
+          : { text: e.count + ' swarm closing on the ' + e.side + ' wall', kind: 'warn' };
+      case 'wall_breached':
+        return { text: (DEFENSE_NAMES[e.kind] || e.kind) + ' BREACHED', kind: 'warn' };
+      case 'hq_hit':
+        return e.hp / e.maxHp < 0.4 ? { text: 'HQ core under fire (' + Math.round(e.hp) + '/' + e.maxHp + ')', kind: 'warn' } : null;
+      case 'hq_breached':
+        return { text: 'HQ CORE BREACHED - the outpost nearly fell', kind: 'warn' };
+      case 'raid_end':
+        return {
+          text: e.survived
+            ? ('Dawn report: raid survived. Walls lost ' + e.wallsBroken + ', HQ ' + Math.round(e.hqHp) + ' hp')
+            : ('Dawn report: heavy losses. Walls lost ' + e.wallsBroken + ', HQ ' + Math.round(e.hqHp) + ' hp'),
+          kind: e.survived ? 'good' : 'warn'
+        };
+      case 'trap_trigger':
+        return { text: (DEFENSE_NAMES[e.kind] || e.kind) + ' triggered', kind: 'info' };
+      default: return null;
+    }
+  }
+
   function hostName(state, id) {
     var h = state.combat ? A.combat.core.byId(state.combat.hosts, id) : null;
     return h ? KIND_NAMES[h.kind] : 'Host';
@@ -420,10 +464,13 @@
         return session.isLocal(e.playerId) ? { text: nameOf(state, e.playerId) + ': ' + (e.view === 'third' ? 'third' : 'first') + ' person', kind: 'info' } : null;
       case 'hard_landing':
         return session.isLocal(e.playerId) ? { text: nameOf(state, e.playerId) + ': hard landing (' + e.height.toFixed(1) + ' m)', kind: 'warn' } : null;
-      default: return formatZone(e, state, session) || formatCombat(e, state, session);
+      default: return formatZone(e, state, session) || formatDefense(e, state, session) || formatCombat(e, state, session);
     }
   }
 
   A.connector = A.connector || {};
-  A.connector.hud = { build: build, formatEvent: formatEvent, zoneName: zoneName, BUILDING_NAMES: BUILDING_NAMES };
+  A.connector.hud = {
+    build: build, formatEvent: formatEvent, zoneName: zoneName,
+    BUILDING_NAMES: BUILDING_NAMES, DEFENSE_NAMES: DEFENSE_NAMES
+  };
 })(globalThis);

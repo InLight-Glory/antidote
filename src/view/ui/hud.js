@@ -176,7 +176,8 @@
   var GHOST_TEXT = {
     not_revealed: 'zone not scouted', home_zone: 'HQ zone - no beacon needed', in_haven: 'too close to the HQ',
     zone_has_beacon: 'zone already has a beacon', zone_restored: 'zone already restored', blocked: 'blocked',
-    cant_afford: 'not enough resources', too_many: 'building limit', out_of_bounds: 'out of bounds'
+    cant_afford: 'not enough resources', too_many: 'building limit', out_of_bounds: 'out of bounds',
+    not_near_outpost: 'too far from outpost', too_far: 'outside build radius', wrong_mode: 'wrong view', bad_kind: 'cannot place that'
   };
 
   // Zones (M4): current zone card, Map building palette, POI / stockpile prompt.
@@ -227,11 +228,45 @@
       return html;
     }
 
-    function update(zs, map, field, panelOpen) {
-      var ch = zs && !panelOpen ? cardHtml(zs) : '';
+    function defenseHtml(def) {
+      var html = '<div class="ph">DEFENSE &middot; FORTIFY' + (def.leader ? '' : ' <span class="tag">leader only</span>') + '</div>';
+      var r = def.raid;
+      if (r) {
+        html += '<div class="zrow">HQ CORE ' + Math.round(r.hqHp) + '/' + r.hqMaxHp + '</div>' +
+          '<div class="hud-bar beacon"><div class="hud-bar-fill" style="width:' + (100 * r.hqHp / Math.max(1, r.hqMaxHp)) + '%"></div></div>';
+        if (r.active) {
+          html += '<div class="zrow alert">RAID ' + r.active.side + ' &middot; strength ' + r.active.strength +
+            ' &middot; walls broken ' + (r.active.wallsBroken || 0) + '</div>';
+        } else if (r.forecast) {
+          html += '<div class="zrow">Tonight: ' + r.forecast.side + ' raid &middot; strength ' + r.forecast.strength +
+            ' (' + r.forecast.size + ' swarm)</div>';
+        } else if (r.lastReport) {
+          html += '<div class="zrow dim">Last raid: ' + (r.lastReport.survived ? 'held' : 'heavy losses') +
+            ' &middot; walls ' + r.lastReport.wallsBroken + '</div>';
+        }
+      }
+      html += def.palette.map(function (it) {
+        return '<div class="pi' + (it.on ? ' on' : '') + (it.affordable ? '' : ' poor') + (def.leader ? '' : ' off') + '"><b>' + it.key + '</b> ' + it.name +
+          ' <span class="dim">' + it.cost + '</span></div>';
+      }).join('');
+      var g = def.ghost;
+      if (g) html += '<div class="gs ' + (g.ok ? 'ok' : 'bad') + '">' + (g.ok ? 'Valid - click to place' : 'Invalid: ' + (GHOST_TEXT[g.reason] || g.reason)) + '</div>';
+      var hv = def.hover;
+      if (hv) {
+        html += '<div class="hv dim">' + hv.x + ', ' + hv.z +
+          (hv.building ? ' &middot; <b>' + hv.building.name + '</b>' + (hv.building.hp != null ? ' ' + Math.round(hv.building.hp) + '/' + hv.building.maxHp : '') + (def.leader ? ' (X removes)' : '') : '') +
+          '</div>';
+      }
+      html += '<div class="hv dim">' + (def.leader ? '1-7 pick &middot; click place &middot; Esc/0 clear &middot; ' : '') +
+        'RMB drag pan &middot; wheel zoom &middot; H recentre</div>';
+      return html;
+    }
+
+    function update(zs, map, defense, field, panelOpen) {
+      var ch = zs && !panelOpen && !defense ? cardHtml(zs) : '';
       show(card, !!ch);
       if (ch !== lastCard) { card.innerHTML = ch; lastCard = ch; }
-      var ph = map ? paletteHtml(map) : '';
+      var ph = defense ? defenseHtml(defense) : (map ? paletteHtml(map) : '');
       show(palette, !!ph);
       if (ph !== lastPal) { palette.innerHTML = ph; lastPal = ph; }
       var pr = zs && field && !panelOpen ? zs.prompt : null;
@@ -261,7 +296,8 @@
       '<b>hold E</b> administer antidote<br>' +
       '<b>Tab</b> next local player &middot; <b>L</b> pass leadership &middot; <b>M</b> Map &middot; <b>B</b> Defense (leader) &middot; ' +
       '<b>F</b> interact: loot / search POI / stockpile &middot; <b>P</b> mark POI &middot; <b>I</b> inventory + crafting &middot; <b>Esc</b> menu (save / load)<br>' +
-      '<b>Map (M)</b>: leader <b>1-3</b> beacon / stockpile / marker &middot; <b>click</b> place &middot; <b>X</b> remove &middot; <b>P</b> ping cursor &middot; <b>RMB drag</b> pan &middot; <b>wheel</b> zoom';
+      '<b>Map (M)</b>: leader <b>1-3</b> beacon / stockpile / marker &middot; <b>click</b> place &middot; <b>X</b> remove &middot; <b>P</b> ping cursor &middot; <b>RMB drag</b> pan &middot; <b>wheel</b> zoom<br>' +
+      '<b>Defense (B, leader near HQ)</b>: <b>1-7</b> wall / gate / dart / purge / flare tower / repel / mine &middot; <b>click</b> place &middot; <b>X</b> remove &middot; fortify before dusk';
     var lastRoster = '';
     var lastStatus = '';
     var combat = createCombat(rootEl);
@@ -281,7 +317,7 @@
       crosshair.style.display = field && a.view !== 'third' ? 'block' : 'none';
       combat.update(vm.combat, field, crosshair);
       base.update(vm.base, field, !!v.panelOpen);
-      zones.update(vm.zones, vm.map, field, !!v.panelOpen);
+      zones.update(vm.zones, vm.map, vm.defense, field, !!v.panelOpen);
       lockHint.style.display = field && v.canLock && !v.pointerLocked ? 'block' : 'none';
       var statusHtml = (a ? '<span class="tag mode-' + a.mode + '">' + MODE_LABEL[a.mode] + '</span>' +
         (field ? ' <span class="tag view">' + (a.view === 'third' ? '3RD PERSON' : '1ST PERSON') + '</span>' : '') +

@@ -350,11 +350,12 @@
       scene.fog.color = sky;
 
       var mapCam = vm.map ? vm.map.camera : null;
-      var kind = ap ? rig.update(ap, dt, mapCam) : '';
+      var defCam = vm.defense ? vm.defense.camera : null;
+      var kind = ap ? rig.update(ap, dt, mapCam, defCam) : '';
       var far = 1200;
-      var camH = mapCam ? mapCam.height : 150;
+      var camH = mapCam ? mapCam.height : (defCam ? defCam.height : 150);
       if (kind === 'map') { scene.fog.near = camH + 250; scene.fog.far = camH + 500; }
-      else if (kind === 'defense') { scene.fog.near = 120; scene.fog.far = 260; }
+      else if (kind === 'defense') { scene.fog.near = camH + 40; scene.fog.far = camH + 180; }
       else if (kind) { scene.fog.near = w.fogNear; scene.fog.far = w.fogFar; far = w.fogFar; }
       // Chunks fully inside the fog are skipped (Field only; Map/Defense see everything loaded).
       var half = A.dataApi.bal('world.chunkSize') * 0.71;
