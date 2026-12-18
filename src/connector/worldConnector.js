@@ -29,9 +29,11 @@
       var R = A.dataApi.balance().restore;
       var admin = {};
       var ps = A.session.players.list(state);
-      var adminSec = A.combat.restore.administerSec(state);
       for (var i = 0; i < ps.length; i++) {
-        if (ps[i].administering) admin[ps[i].administering.hostId] = ps[i].administering.t / adminSec;
+        if (ps[i].administering) {
+          var adminSec = A.combat.restore.administerSec(state, ps[i]);
+          admin[ps[i].administering.hostId] = ps[i].administering.t / adminSec;
+        }
       }
       var appeal = {};
       var b = state.base;

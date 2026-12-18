@@ -39,6 +39,18 @@
         var id = session.activeId();
         if (id) session.send(id, 'craft', { recipeId: recipeId });
       },
+      unlockSkill: function (tree, node) {
+        var id = session.activeId();
+        if (id) session.send(id, 'unlockSkill', { tree: tree, node: node });
+      },
+      equipGear: function (slot, invIndex) {
+        var id = session.activeId();
+        if (id) session.send(id, 'equipGear', { slot: slot, invIndex: invIndex });
+      },
+      unequipGear: function (slot) {
+        var id = session.activeId();
+        if (id) session.send(id, 'unequipGear', { slot: slot });
+      },
       save: function () {
         var r = saver.save(session.saveState(), { savedAt: new Date().toISOString() });
         if (r.ok) hud.toast('Game saved', 'good');
@@ -75,8 +87,10 @@
       mapKey: map.key,
       defenseKey: defense.key,
       onInventory: function () { openPanel('inv'); },
+      onCharacter: function () { openPanel('char'); },
       onMenu: function () {
         if (panels.isOpen('inv') && !panels.isOpen('menu')) { panels.toggle('inv', false); return; }
+        if (panels.isOpen('char') && !panels.isOpen('menu')) { panels.toggle('char', false); return; }
         openPanel('menu');
       }
     });

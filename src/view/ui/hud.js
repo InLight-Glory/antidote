@@ -305,12 +305,12 @@
     var lockHint = el('div', 'hud-lockhint', rootEl);
     lockHint.textContent = 'Click to look around (Esc releases the mouse)';
     var help = el('div', 'hud-help', rootEl);
-    help.innerHTML = '<b>WASD</b> move &middot; <b>Mouse</b> look &middot; <b>&larr;/&rarr;</b> turn &middot; <b>Space</b> jump / vault &middot; ' +
+      help.innerHTML = '<b>WASD</b> move &middot; <b>Mouse</b> look &middot; <b>&larr;/&rarr;</b> turn &middot; <b>Space</b> jump / vault &middot; ' +
       '<b>Shift</b> sprint &middot; <b>C</b> crouch &middot; <b>V</b> 1st/3rd person &middot; ' +
       '<b>LMB</b> fire &middot; <b>RMB</b> aim &middot; <b>R</b> reload &middot; <b>1-3</b> weapon &middot; <b>Q</b> gadget &middot; <b>G</b> switch gadget &middot; ' +
       '<b>hold E</b> administer antidote<br>' +
       '<b>Tab</b> next local player &middot; <b>L</b> pass leadership &middot; <b>M</b> Map &middot; <b>B</b> Defense (leader) &middot; ' +
-      '<b>F</b> interact: loot / search POI / stockpile &middot; <b>P</b> mark POI &middot; <b>I</b> inventory + crafting &middot; <b>Esc</b> menu (save / load)<br>' +
+      '<b>F</b> interact: loot / search POI / stockpile &middot; <b>P</b> mark POI &middot; <b>I</b> inventory &middot; <b>K</b> character (skills / gear / quests) &middot; <b>Esc</b> menu<br>' +
       '<b>Map (M)</b>: leader <b>1-3</b> build &middot; <b>O</b> order mode (1-8 orders, select survivors, click ground) &middot; <b>Space</b> tactical pause (safe) &middot; <b>P</b> ping<br>' +
       '<b>Defense (B, leader near HQ)</b>: <b>1-7</b> wall / gate / dart / purge / flare tower / repel / mine &middot; <b>click</b> place &middot; <b>X</b> remove';
     var lastRoster = '';
@@ -320,6 +320,11 @@
     var zones = createZones(rootEl);
     var alertRail = el('div', 'hud-alerts', rootEl);
     var lastAlerts = '';
+    var xpBox = el('div', 'hud-xp', rootEl);
+    var xpLabel = el('div', 'hud-xp-label', xpBox);
+    var xpBar = bar(xpBox, 'xp');
+    var questBox = el('div', 'hud-quest', rootEl);
+    var lastQuest = '';
 
     // view = { pointerLocked, canLock } from app.js (view-side state, not engine state).
     function update(vm, view) {
@@ -341,6 +346,25 @@
       combat.update(vm.combat, field, crosshair);
       base.update(vm.base, field, !!v.panelOpen);
       zones.update(vm.zones, vm.map, vm.defense, field, !!v.panelOpen);
+      var rpg = vm.rpg;
+      show(xpBox, !!rpg);
+      if (rpg) {
+        xpLabel.textContent = 'LV ' + rpg.level + '  XP ' + rpg.xp + '/' + rpg.xpToNext +
+          (rpg.points ? '  ·  ' + rpg.points + ' pt' : '');
+        xpBar.set(rpg.xpFrac);
+      }
+      var qh = '';
+      if (rpg && rpg.quests) {
+        var mq = rpg.quests.main;
+        if (mq && mq.status === 'active') {
+          qh = '<div class="qh"><b>MAIN</b> ' + mq.name + ' <span class="dim">' + mq.progress + '/' + mq.need + '</span></div>';
+        }
+        (rpg.quests.active || []).slice(0, 2).forEach(function (q) {
+          qh += '<div class="qh"><b>JOB</b> ' + q.name + ' <span class="dim">' + q.progress + '/' + q.need + '</span></div>';
+        });
+      }
+      show(questBox, !!qh);
+      if (qh !== lastQuest) { questBox.innerHTML = qh; lastQuest = qh; }
       lockHint.style.display = field && v.canLock && !v.pointerLocked ? 'block' : 'none';
       var ah = (vm.alerts || []).slice(0, 5).map(function (al) {
         var t = al.type.replace(/_/g, ' ');

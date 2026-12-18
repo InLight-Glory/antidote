@@ -11,7 +11,7 @@
 
   // opts.pointerLocked() -> true while mouse movement should turn the camera.
   // opts.canFire() -> true when a left click should fire (locked, or no pointer lock available).
-  // opts.onInventory() / opts.onMenu(): view-side panel toggles for I and Esc (no command).
+  // opts.onInventory() / opts.onCharacter() / opts.onMenu(): view-side panel toggles (no command).
   // opts.mapKey(code) -> true when the Map view consumed the key (building tools 1-3, X remove).
   // opts.defenseKey(code) -> true when Defense consumed the key (tools 1-7, X remove).
   function create(target, session, notify, opts) {
@@ -167,6 +167,10 @@
         case 'KeyI':
           if (!o.onInventory) return false;
           o.onInventory();
+          return true;
+        case 'KeyK':
+          if (!o.onCharacter) return false;
+          o.onCharacter();
           return true;
         case 'Escape':
           if (!o.onMenu) return false;

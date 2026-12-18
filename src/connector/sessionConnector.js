@@ -39,8 +39,9 @@
       remoteCount = 0;
     }
 
+    var origin = o.origin || 'ranger';
     for (var i = 0; i < localCount; i++) {
-      var r = transport.join('P' + (i + 1));
+      var r = transport.join('P' + (i + 1), { origin: origin });
       if (!r.ok) { console.error('[Connector:session] join failed: ' + r.reason); continue; }
       local.push(r.playerId);
       transportOf[r.playerId] = transport;
@@ -48,7 +49,7 @@
     // Simulated LAN machines: separate non-driving transports with their own clientId.
     for (var j = 0; j < remoteCount; j++) {
       var t = A.net.createLocalTransport(host, { clientId: 'lan-' + (j + 1), drive: false });
-      var rr = t.join('LAN' + (j + 1));
+      var rr = t.join('LAN' + (j + 1), { origin: origin });
       if (!rr.ok) { console.error('[Connector:session] remote join failed: ' + rr.reason); continue; }
       remotes.push({ transport: t, playerId: rr.playerId });
       transportOf[rr.playerId] = t;

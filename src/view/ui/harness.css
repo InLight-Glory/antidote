@@ -153,6 +153,25 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .panel button:disabled { background: #444; color: #999; cursor: default; }
 .menu-panel { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 340px; display: flex; flex-direction: column; gap: 8px; }
 .menu-panel button { padding: 9px; font-size: 14px; }
+.char-panel { left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 96vw; max-height: 86vh; overflow: auto; min-width: 640px; }
+.char-sum { margin-bottom: 6px; font-size: 15px; }
+.char-cols { display: flex; gap: 18px; flex-wrap: wrap; }
+.char-col { flex: 1; min-width: 280px; }
+.char-col .h, .tree .h { font-size: 12px; letter-spacing: 0.08em; opacity: 0.85; margin: 10px 0 6px; }
+.tree { margin-bottom: 8px; border-top: 1px solid #2a3d32; padding-top: 4px; }
+.node { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid #1e2c24; font-size: 13px; }
+.node .nn { font-weight: 700; }
+.node .nd { grid-column: 1 / -1; font-size: 11px; opacity: 0.65; }
+.node.on { opacity: 0.85; }
+.node.can .nn { color: #6fe3a0; }
+.gear-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; border-bottom: 1px solid #1e2c24; }
+.gear-row .gs { width: 72px; text-transform: uppercase; font-size: 11px; opacity: 0.7; }
+.quest { padding: 6px 0; border-bottom: 1px solid #1e2c24; font-size: 13px; }
+.hud-xp { position: absolute; left: 14px; bottom: 72px; width: 220px; pointer-events: none; }
+.hud-xp-label { font-size: 11px; letter-spacing: 0.06em; margin-bottom: 3px; opacity: 0.9; }
+.hud-bar.xp .hud-bar-fill { background: linear-gradient(90deg, #3ddc84, #ffe28a); }
+.hud-quest { position: absolute; right: 14px; top: 120px; width: 240px; pointer-events: none; font-size: 12px; }
+.hud-quest .qh { background: rgba(12,18,15,0.75); border: 1px solid #3a5a46; border-radius: 6px; padding: 6px 8px; margin-bottom: 4px; }
 .menu-note { font-size: 12px; opacity: 0.75; }
 .menu-status { font-size: 12px; min-height: 16px; color: #9fe8b8; }
 .title-card button.secondary { background: #1d2a22; color: #eee; border: 1px solid #3a5a46; margin-top: 8px; font-size: 14px; }

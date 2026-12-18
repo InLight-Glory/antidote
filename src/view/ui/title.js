@@ -7,12 +7,20 @@
   function show(parent, onStart, problems, defaults) {
     var doc = root.document;
     var d = defaults || {};
+    var origins = A.dataApi.rpg().origins;
+    var originIds = Object.keys(origins);
+    var originOpts = originIds.map(function (id) {
+      return '<option value="' + id + '"' + (id === 'ranger' ? ' selected' : '') + '>' +
+        origins[id].name + '</option>';
+    }).join('');
     var wrap = doc.createElement('div');
     wrap.className = 'title';
     wrap.innerHTML =
       '<div class="title-card">' +
-      '<h1>ANTIDOTE</h1><div class="sub">First-Person Restorer &middot; M3 outpost &amp; escort</div>' +
+      '<h1>ANTIDOTE</h1><div class="sub">First-Person Restorer &middot; M7 RPG layer</div>' +
       '<label>World seed <input id="t-seed" value="antidote" maxlength="64"></label>' +
+      '<label>Origin <select id="t-origin">' + originOpts + '</select></label>' +
+      '<div class="title-note" id="t-origin-desc"></div>' +
       '<label>Local players (couch) <select id="t-local"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>' +
       '<label>Simulated LAN players <select id="t-remote"><option selected>0</option><option>1</option><option>2</option><option>3</option></select></label>' +
       '<label>Difficulty <select id="t-diff"><option>casual</option><option selected>standard</option><option>hard</option></select></label>' +
@@ -26,6 +34,14 @@
     var $ = function (id) { return doc.getElementById(id); };
     if (d.seed != null) $('t-seed').value = String(d.seed).slice(0, 64);
     var max = A.dataApi.bal('session.maxPlayers');
+
+    function originDesc() {
+      var id = $('t-origin').value;
+      var o = origins[id];
+      $('t-origin-desc').textContent = o ? o.desc : '';
+    }
+    $('t-origin').addEventListener('change', originDesc);
+    originDesc();
 
     function clamp() {
       var local = parseInt($('t-local').value, 10);
@@ -44,7 +60,8 @@
         seedText: $('t-seed').value,
         localPlayers: parseInt($('t-local').value, 10),
         remotePlayers: parseInt($('t-remote').value, 10),
-        difficulty: $('t-diff').value
+        difficulty: $('t-diff').value,
+        origin: $('t-origin').value
       };
       close();
       onStart(opts);

@@ -46,7 +46,13 @@
     bad_order: 'unknown order',
     bad_role: 'unknown role',
     bad_stance: 'unknown stance',
-    no_survivor: 'no survivor selected'
+    no_survivor: 'no survivor selected',
+    bad_tree: 'unknown skill tree',
+    bad_node: 'unknown skill',
+    already_unlocked: 'already unlocked',
+    prereq: 'unlock the previous skill first',
+    no_points: 'no skill points',
+    bad_gear: 'that item does not fit this slot'
   };
 
   var ZONE_NAMES = ['Ashfield', 'Cold Hollow', 'Rustwater', 'Pinefall', 'Grey Acre', 'Lantern Rise', 'Briar Flats', 'Stillbrook',
@@ -96,9 +102,10 @@
       var r = A.dataApi.recipe(id);
       var ok = true;
       var ins = Object.keys(r.in).sort().map(function (k) {
+        var need = A.rpg ? A.rpg.craftNeed(state, ap, k, r.in[k]) : r.in[k];
         var have = A.base.craft.have(state, ap, k);
-        if (have < r.in[k]) ok = false;
-        return { id: k, name: itemName(k), need: r.in[k], have: have };
+        if (have < need) ok = false;
+        return { id: k, name: itemName(k), need: need, have: have };
       });
       return { id: id, name: r.name, ins: ins, out: { id: r.out.item, name: itemName(r.out.item), qty: r.out.qty }, ok: ok && nearW, hasAll: ok };
     });
@@ -163,13 +170,13 @@
     var weapon = {
       id: w, name: WEAPON_NAMES[w], slot: A.combat.weapons.WEAPONS.indexOf(w) + 1,
       mag: gun ? ap.mag[w] : null, magSize: gun ? wc.mag : null, reserve: gun ? A.base.inventory.available(ap, wc.ammo) : null,
-      reload: ap.reloadTimer > 0 ? 1 - ap.reloadTimer / wc.reloadSec : null,
-      range: A.combat.weapons.weaponRange(ap)
+      reload: ap.reloadTimer > 0 ? 1 - ap.reloadTimer / (ap.reloadDuration || wc.reloadSec) : null,
+      range: A.combat.weapons.weaponRange(state, ap)
     };
     var prompt = null;
     var vials = A.base.inventory.available(ap, 'antidote_vial');
     if (ap.administering) {
-      prompt = { text: 'ADMINISTERING ANTIDOTE - keep holding E', progress: Math.min(1, ap.administering.t / A.combat.restore.administerSec(state)), kind: 'busy' };
+      prompt = { text: 'ADMINISTERING ANTIDOTE - keep holding E', progress: Math.min(1, ap.administering.t / A.combat.restore.administerSec(state, ap)), kind: 'busy' };
     } else if (ap.mode === 'field') {
       var near = A.combat.restore.administerTarget(state, ap);
       if (near) {
@@ -293,6 +300,47 @@
     return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
   }
 
+  function rpgVm(state, ap) {
+    if (!ap || !ap.rpg || !state.quests) return null;
+    var data = A.dataApi.rpg();
+    var origin = data.origins[ap.rpg.origin] || { name: ap.rpg.origin, desc: '' };
+    var trees = [];
+    for (var tid in data.trees) {
+      var t = data.trees[tid];
+      trees.push({
+        id: tid, name: t.name,
+        nodes: t.nodes.map(function (n) {
+          return {
+            id: n.id, name: n.name, desc: n.desc, cost: n.cost || 1, req: n.req || null,
+            unlocked: !!(ap.rpg.skills[tid] && ap.rpg.skills[tid][n.id]),
+            canUnlock: !!(ap.rpg.points >= (n.cost || 1) && !(ap.rpg.skills[tid] && ap.rpg.skills[tid][n.id]) &&
+              (!n.req || (ap.rpg.skills[tid] && ap.rpg.skills[tid][n.req])))
+          };
+        })
+      });
+    }
+    var gear = data.gearSlots.map(function (slot) {
+      var gid = ap.rpg.gear[slot];
+      var g = gid && data.gear[gid];
+      return { slot: slot, itemId: gid, name: g ? g.name : null };
+    });
+    var mainBeat = data.quests.main[state.quests.main.beat] || data.quests.main[data.quests.main.length - 1];
+    var main = {
+      id: state.quests.main.id, status: state.quests.main.status,
+      progress: state.quests.main.progress, need: state.quests.main.need,
+      name: mainBeat ? mainBeat.name : state.quests.main.id,
+      desc: mainBeat ? mainBeat.desc : ''
+    };
+    return {
+      origin: ap.rpg.origin, originName: origin.name, originDesc: origin.desc,
+      level: ap.rpg.level, xp: ap.rpg.xp, xpToNext: ap.rpg.xpToNext, points: ap.rpg.points,
+      xpFrac: ap.rpg.xpToNext > 0 ? ap.rpg.xp / ap.rpg.xpToNext : 1,
+      trees: trees, gear: gear,
+      quests: { main: main, active: state.quests.active.slice(), done: state.quests.done.slice() },
+      bonuses: A.rpg.bonuses(state, ap.id)
+    };
+  }
+
   function build(state, session) {
     var P = A.session.players;
     var M = A.session.permissions;
@@ -302,7 +350,8 @@
         id: p.id, name: p.name, slot: p.slot, color: p.color, glyph: p.glyph,
         leader: P.isLeader(state, p.id), local: P.isLocal(state, p), active: p.id === activeId,
         mode: p.mode, safe: p.safe, invulnerable: p.invulnerable, stance: p.stance, sprinting: p.sprinting,
-        x: p.x, z: p.z, hp: p.hp, maxHp: p.maxHp
+        x: p.x, z: p.z, hp: p.hp, maxHp: p.maxHp,
+        level: p.rpg ? p.rpg.level : 1
       };
     });
     var ap = P.byId(state, activeId);
@@ -337,7 +386,8 @@
       base: baseVm(state, ap),
       zones: zonesVm(state, ap),
       alerts: alertsVm(state),
-      tacticalPause: !!(state.meta && state.meta.tacticalPause)
+      tacticalPause: !!(state.meta && state.meta.tacticalPause),
+      rpg: rpgVm(state, ap)
     };
   }
 
@@ -461,6 +511,12 @@
       case 'resupplied': return mine ? { text: nameOf(state, e.playerId) + ' restocked at the Haven', kind: 'info' } : null;
       case 'gadget_used': return mine ? { text: e.gadget === 'stim' ? 'Stim: +health' : 'Flare thrown - the swarm keeps away', kind: 'info' } : null;
       case 'weapon_changed': return null;
+      case 'level_up': return mine ? { text: 'Level up! You are now level ' + e.level + ' (+1 skill point)', kind: 'good' } : null;
+      case 'skill_unlocked': return mine ? { text: 'Skill unlocked: ' + e.node, kind: 'good' } : null;
+      case 'quest_ready': return { text: 'Quest: ' + (e.name || e.questId), kind: 'info' };
+      case 'quest_done': return { text: 'Quest complete: ' + e.questId, kind: 'good' };
+      case 'gear_equipped': return mine ? { text: 'Equipped ' + itemName(e.itemId) + ' (' + e.slot + ')', kind: 'info' } : null;
+      case 'xp_gain': return null;
       default: return null;
     }
   }

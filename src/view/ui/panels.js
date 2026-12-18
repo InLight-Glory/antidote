@@ -23,12 +23,15 @@
   function create(parent, actions) {
     var inv = el('div', 'panel inv-panel', parent);
     var menu = el('div', 'panel menu-panel', parent);
+    var char = el('div', 'panel char-panel', parent);
     inv.style.display = 'none';
     menu.style.display = 'none';
-    var open = { inv: false, menu: false };
+    char.style.display = 'none';
+    var open = { inv: false, menu: false, char: false };
     var selected = null;
     var lastInv = '';
     var lastMenu = '';
+    var lastChar = '';
     var menuStatus = '';
     var vmCache = null;
 
@@ -76,6 +79,46 @@
         '<div class="menu-status">' + esc(menuStatus) + '</div>';
     }
 
+    function renderChar(r) {
+      if (!r) return '<div class="panel-head"><b>CHARACTER</b></div><div class="dim">No RPG data</div>';
+      var html = '<div class="panel-head"><b>CHARACTER</b> <span class="dim">K closes</span></div>';
+      html += '<div class="char-sum"><b>Lv ' + r.level + '</b> ' + esc(r.originName) +
+        ' &middot; XP ' + r.xp + '/' + r.xpToNext + ' &middot; <b>' + r.points + '</b> point' + (r.points === 1 ? '' : 's') +
+        '</div><div class="dim small">' + esc(r.originDesc) + '</div>';
+      html += '<div class="char-cols">';
+      html += '<div class="char-col"><div class="h">Skill trees</div>';
+      r.trees.forEach(function (t) {
+        html += '<div class="tree"><div class="h">' + esc(t.name) + '</div>';
+        t.nodes.forEach(function (n) {
+          var cls = n.unlocked ? 'node on' : (n.canUnlock ? 'node can' : 'node');
+          html += '<div class="' + cls + '"><span class="nn">' + esc(n.name) + '</span><span class="nd">' + esc(n.desc) + '</span>' +
+            (n.unlocked ? '<span class="tag ok">OWNED</span>' :
+              '<button data-unlock="' + t.id + ':' + n.id + '"' + (n.canUnlock ? '' : ' disabled') + '>Unlock</button>') +
+            '</div>';
+        });
+        html += '</div>';
+      });
+      html += '</div><div class="char-col"><div class="h">Gear</div>';
+      r.gear.forEach(function (g) {
+        html += '<div class="gear-row"><span class="gs">' + esc(g.slot) + '</span>' +
+          (g.itemId
+            ? '<b>' + esc(g.name) + '</b> <button data-unequip="' + g.slot + '">Unequip</button>'
+            : '<span class="dim">empty</span> <button data-equip-slot="' + g.slot + '">Equip from pack</button>') +
+          '</div>';
+      });
+      html += '<div class="dim small">Craft gear at the workshop, then Equip from pack here.</div>';
+      html += '<div class="h">Quests</div>';
+      var m = r.quests.main;
+      html += '<div class="quest"><b>' + esc(m.name) + '</b> <span class="dim">' + m.progress + '/' + m.need + ' &middot; ' + m.status + '</span>' +
+        '<div class="dim small">' + esc(m.desc) + '</div></div>';
+      r.quests.active.forEach(function (q) {
+        html += '<div class="quest"><b>' + esc(q.name) + '</b> <span class="dim">' + q.progress + '/' + q.need + '</span>' +
+          '<div class="dim small">' + esc(q.desc) + '</div></div>';
+      });
+      html += '</div></div>';
+      return html;
+    }
+
     function update(vm, menuVm) {
       vmCache = vm;
       var b = vm && vm.base;
@@ -89,6 +132,11 @@
       if (open.menu) {
         var mh = renderMenu(menuVm || {});
         if (mh !== lastMenu) { menu.innerHTML = mh; lastMenu = mh; }
+      }
+      char.style.display = open.char ? '' : 'none';
+      if (open.char) {
+        var ch = renderChar(vm && vm.rpg);
+        if (ch !== lastChar) { char.innerHTML = ch; lastChar = ch; }
       }
     }
 
@@ -127,19 +175,57 @@
       else if (act === 'quit') actions.quit();
     });
 
+    char.addEventListener('click', function (e) {
+      var unlock = e.target.closest('button[data-unlock]');
+      if (unlock && !unlock.disabled) {
+        var parts = unlock.getAttribute('data-unlock').split(':');
+        actions.unlockSkill(parts[0], parts[1]);
+        lastChar = '';
+        return;
+      }
+      var unequip = e.target.closest('button[data-unequip]');
+      if (unequip) {
+        actions.unequipGear(unequip.getAttribute('data-unequip'));
+        lastChar = '';
+        return;
+      }
+      var equip = e.target.closest('button[data-equip-slot]');
+      if (equip) {
+        var slot = equip.getAttribute('data-equip-slot');
+        var b = vmCache && vmCache.base;
+        var idx = -1;
+        if (b && b.inv) {
+          for (var i = 0; i < b.inv.cells.length; i++) {
+            var c = b.inv.cells[i];
+            if (!c) continue;
+            var def = A.dataApi.item(c.id);
+            if (def && def.slot === slot) { idx = i; break; }
+          }
+        }
+        if (idx < 0) { actions.notify('No ' + slot + ' gear in backpack', 'warn'); return; }
+        actions.equipGear(slot, idx);
+        lastChar = '';
+      }
+    });
+
     function toggle(name, on) {
       open[name] = on === undefined ? !open[name] : !!on;
       if (name === 'inv' && !open.inv) selected = null;
       if (name === 'menu') menuStatus = '';
+      // One interactive panel at a time.
+      if (open[name]) {
+        ['inv', 'menu', 'char'].forEach(function (k) { if (k !== name) open[k] = false; });
+      }
       lastInv = '';
       lastMenu = '';
+      lastChar = '';
       return open[name];
     }
 
     return {
       update: update,
       toggle: toggle,
-      isOpen: function (name) { return name ? !!open[name] : open.inv || open.menu; }
+      isOpen: function (name) { return name ? !!open[name] : open.inv || open.menu || open.char; }
     };
   }
 
