@@ -11,7 +11,7 @@
     var remoteCount = Math.max(0, Math.min(max - localCount, o.remotePlayers || 0));
     var host = o.fromState
       ? A.host.createHost(null, { fromState: o.fromState })
-      : A.host.createHost(o.seedText, { difficulty: o.difficulty });
+      : A.host.createHost(o.seedText, { difficulty: o.difficulty, hardcore: !!o.hardcore });
     var transport = A.net.createLocalTransport(host, { clientId: 'local' });
     var remotes = [];
     var transportOf = {};

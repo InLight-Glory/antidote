@@ -101,6 +101,7 @@
       if (z.home) return ['HAVEN - HQ', z.label];
       var second = z.label + ' ' + z.infestation + '%' + (z.heat ? '  heat ' + z.heat : '');
       if (z.beacon && z.state === 'contested') second = 'CONTESTED ' + z.infestation + '%  beacon ' + Math.round(z.beacon.hp) + '/' + z.beacon.maxHp;
+      if (z.hive) second += z.hive.cleared ? '  hive cleared' : (z.hive.active ? '  HIVE ACTIVE' : '  hive');
       return [z.name + '  T' + z.tier, second];
     }
 

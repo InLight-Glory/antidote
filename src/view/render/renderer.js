@@ -412,7 +412,11 @@
         var mx = sx(z.x0 + z.size / 2), mz = sz(z.z0 + z.size / 2);
         ctx.fillText(z.revealed ? (z.home ? 'HAVEN' : z.name + ' T' + z.tier) : 'UNSCOUTED', mx, mz - 6);
         ctx.font = '11px system-ui, sans-serif';
-        if (z.revealed && !z.home) ctx.fillText(z.label + ' ' + z.infestation + '%', mx, mz + 9);
+        if (z.revealed && !z.home) {
+          var second = z.label + ' ' + z.infestation + '%';
+          if (z.hive) second += z.hive.cleared ? '  hive cleared' : (z.hive.active ? '  HIVE ACTIVE' : '  hive');
+          ctx.fillText(second, mx, mz + 9);
+        }
       });
     }
 

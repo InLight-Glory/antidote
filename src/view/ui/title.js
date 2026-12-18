@@ -17,13 +17,14 @@
     wrap.className = 'title';
     wrap.innerHTML =
       '<div class="title-card">' +
-      '<h1>ANTIDOTE</h1><div class="sub">First-Person Restorer &middot; M7 RPG layer</div>' +
+      '<h1>ANTIDOTE</h1><div class="sub">First-Person Restorer &middot; M8 hive bosses &amp; Hardcore</div>' +
       '<label>World seed <input id="t-seed" value="antidote" maxlength="64"></label>' +
       '<label>Origin <select id="t-origin">' + originOpts + '</select></label>' +
       '<div class="title-note" id="t-origin-desc"></div>' +
       '<label>Local players (couch) <select id="t-local"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>' +
       '<label>Simulated LAN players <select id="t-remote"><option selected>0</option><option>1</option><option>2</option><option>3</option></select></label>' +
       '<label>Difficulty <select id="t-diff"><option>casual</option><option selected>standard</option><option>hard</option></select></label>' +
+      '<label class="check"><input type="checkbox" id="t-hardcore"> Hardcore <span class="dim">(no pause · permanent death)</span></label>' +
       '<div class="title-note" id="t-note"></div>' +
       '<button id="t-start">New game</button>' +
       '<button id="t-load" class="secondary"' + (d.save ? '' : ' disabled') + '>Continue' +
@@ -61,7 +62,8 @@
         localPlayers: parseInt($('t-local').value, 10),
         remotePlayers: parseInt($('t-remote').value, 10),
         difficulty: $('t-diff').value,
-        origin: $('t-origin').value
+        origin: $('t-origin').value,
+        hardcore: !!$('t-hardcore').checked
       };
       close();
       onStart(opts);

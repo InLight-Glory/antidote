@@ -52,7 +52,10 @@
     already_unlocked: 'already unlocked',
     prereq: 'unlock the previous skill first',
     no_points: 'no skill points',
-    bad_gear: 'that item does not fit this slot'
+    bad_gear: 'that item does not fit this slot',
+    no_hive: 'no hive in reach',
+    hive_dormant: 'infestation still too high to awaken the hive',
+    already_restored: 'zone already restored'
   };
 
   var ZONE_NAMES = ['Ashfield', 'Cold Hollow', 'Rustwater', 'Pinefall', 'Grey Acre', 'Lantern Rise', 'Briar Flats', 'Stillbrook',
@@ -239,6 +242,7 @@
     return {
       key: z.key, name: zoneName(state, z.key), zx: z.zx, zz: z.zz, x0: bd.x0, z0: bd.z0, size: bd.size,
       state: z.state, label: ZONE_STATE_LABEL[z.state], tier: z.tier, revealed: z.revealed,
+      hive: z.hive ? { x: z.hive.x, z: z.hive.z, cleared: !!z.hive.cleared, active: !!z.hive.activeId } : null,
       home: z.key === state.zones.homeKey,
       infestation: Math.round(z.infestation), heat: z.heat, beacon: beaconVm(state, z),
       hostsRestored: z.hostsRestored, nestsCleared: z.nestsCleared
@@ -387,8 +391,46 @@
       zones: zonesVm(state, ap),
       alerts: alertsVm(state),
       tacticalPause: !!(state.meta && state.meta.tacticalPause),
-      rpg: rpgVm(state, ap)
+      hardcore: !!(state.meta && state.meta.hardcore),
+      rpg: rpgVm(state, ap),
+      boss: bossVm(state, ap),
+      tutorial: tutorialVm(state),
+      hivePrompt: hivePromptVm(state, ap)
     };
+  }
+
+  function bossVm(state, ap) {
+    if (!state.combat || !ap) return null;
+    var sw = state.combat.swarm;
+    var best = null, bd = Infinity;
+    for (var i = 0; i < sw.length; i++) {
+      if (sw[i].kind !== 'broodmother' || !(sw[i].hp > 0)) continue;
+      var d = Math.sqrt((sw[i].x - ap.x) * (sw[i].x - ap.x) + (sw[i].z - ap.z) * (sw[i].z - ap.z));
+      if (d < bd) { bd = d; best = sw[i]; }
+    }
+    if (!best || bd > 60) return null;
+    return {
+      id: best.id, kind: 'broodmother', name: 'Broodmother',
+      hp: best.hp, maxHp: best.maxHp, phase: best.phase || 0, dist: Math.round(bd)
+    };
+  }
+
+  function tutorialVm(state) {
+    var cur = A.session.tutorial.current(state);
+    if (!cur) return null;
+    return { id: cur.id, text: cur.text, step: state.tutorial.step + 1, total: A.dataApi.tutorial().steps.length };
+  }
+
+  function hivePromptVm(state, ap) {
+    if (!ap || ap.mode !== 'field' || !A.world.hive) return null;
+    var z = A.world.hive.nearestUncleared(state, ap);
+    if (!z) return null;
+    var chk = A.world.hive.canChallenge(state, z);
+    if (chk.ok) return { text: 'F - challenge the Hive (Broodmother)', kind: 'ready' };
+    if (chk.reason === 'hive_dormant') {
+      return { text: 'Hive dormant - lower infestation to ' + A.dataApi.balance().hive.awakenAt + '% (now ' + Math.round(z.infestation) + '%)', kind: 'dim' };
+    }
+    return null;
   }
 
   function zoneLabel(state, key) {
@@ -517,6 +559,12 @@
       case 'quest_done': return { text: 'Quest complete: ' + e.questId, kind: 'good' };
       case 'gear_equipped': return mine ? { text: 'Equipped ' + itemName(e.itemId) + ' (' + e.slot + ')', kind: 'info' } : null;
       case 'xp_gain': return null;
+      case 'hive_awakened': return { text: 'Hive awakened - the Broodmother rises!', kind: 'warn' };
+      case 'boss_phase': return { text: 'Broodmother enraged (phase ' + e.phase + ') - adds incoming', kind: 'warn' };
+      case 'boss_killed': return { text: 'Broodmother slain - hive cleared', kind: 'good' };
+      case 'hive_cleared': return { text: 'Hive cleared in ' + zoneLabel(state, e.key), kind: 'good' };
+      case 'player_dead': return mine ? { text: 'You fell. Hardcore - permanent death.', kind: 'warn' } : { text: nameOf(state, e.playerId) + ' has fallen (Hardcore)', kind: 'warn' };
+      case 'tutorial_done': return e.skipped ? { text: 'Tutorial skipped', kind: 'info' } : { text: 'Tutorial complete', kind: 'good' };
       default: return null;
     }
   }

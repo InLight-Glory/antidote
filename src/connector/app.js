@@ -86,8 +86,23 @@
       canFire: function () { return (locked() || !canLock) && !panels.isOpen() && activeMode() === 'field'; },
       mapKey: map.key,
       defenseKey: defense.key,
-      onInventory: function () { openPanel('inv'); },
-      onCharacter: function () { openPanel('char'); },
+      onInventory: function () {
+        openPanel('inv');
+        var id = session.activeId();
+        if (id && panels.isOpen('inv')) session.send(id, 'tutorialHint', { kind: 'inventory' });
+      },
+      onCharacter: function () {
+        openPanel('char');
+        var id = session.activeId();
+        if (id && panels.isOpen('char')) session.send(id, 'tutorialHint', { kind: 'character' });
+      },
+      onSkipTutorial: function () {
+        var snap = session.snapshot();
+        if (!snap || !snap.state.tutorial || !snap.state.tutorial.active) return false;
+        var id = session.activeId();
+        if (id) session.send(id, 'skipTutorial', {});
+        return true;
+      },
       onMenu: function () {
         if (panels.isOpen('inv') && !panels.isOpen('menu')) { panels.toggle('inv', false); return; }
         if (panels.isOpen('char') && !panels.isOpen('menu')) { panels.toggle('char', false); return; }

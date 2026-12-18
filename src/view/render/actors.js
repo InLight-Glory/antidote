@@ -169,11 +169,12 @@
 
     function makeBug(rec) {
       var guard = rec.kind === 'guard';
-      var mat = (guard ? shared.bugGuard : shared.bug).clone();
+      var boss = rec.kind === 'broodmother';
+      var mat = (guard || boss ? shared.bugGuard : shared.bug).clone();
       var g = new T.Group();
       var body = new T.Group();
       g.add(body);
-      var s = guard ? 1.7 : 1;
+      var s = boss ? 2.8 : (guard ? 1.7 : 1);
       body.scale.set(s, s, s);
       part(body, geo.bugBody, mat, 0, 0.36, 0.08, 1, 0.55, 1.35);
       part(body, geo.bugHead, mat, 0, 0.38, -0.42, 1, 1, 1);
@@ -187,10 +188,10 @@
         leg.rotation.z = side * 0.5;
         legs.push(leg);
       }
-      if (guard) {
+      if (guard || boss) {
         part(body, geo.mandible, mat, -0.08, 0.32, -0.62, 1, 1, 1).rotation.y = 0.3;
         part(body, geo.mandible, mat, 0.08, 0.32, -0.62, 1, 1, 1).rotation.y = -0.3;
-        for (var k = 0; k < 3; k++) part(body, geo.growth, shared.growth, 0, 0.58, 0.25 - k * 0.2, 0.8, 0.8, 0.8);
+        for (var k = 0; k < (boss ? 5 : 3); k++) part(body, geo.growth, shared.growth, 0, 0.58, 0.25 - k * 0.2, 0.8, 0.8, 0.8);
       }
       scene.add(g);
       return { g: g, body: body, mat: mat, legs: legs, lastX: rec.x, lastZ: rec.z, lastHp: rec.hp, flash: 0, x: rec.x, y: rec.y, z: rec.z };

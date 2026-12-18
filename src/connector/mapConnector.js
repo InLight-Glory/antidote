@@ -285,6 +285,18 @@
           tz: sv.order && (sv.order.type === 'move' || sv.order.type === 'patrol' || sv.order.type === 'gather') ? sv.order.z : null
         };
       });
+      var hives = [];
+      if (state.zones) {
+        var zk = Object.keys(state.zones.byKey);
+        for (var hi = 0; hi < zk.length; hi++) {
+          var hz = state.zones.byKey[zk[hi]];
+          if (!hz.revealed || !hz.hive) continue;
+          hives.push({
+            key: hz.key, x: hz.hive.x, z: hz.hive.z,
+            cleared: !!hz.hive.cleared, active: !!hz.hive.activeId, tier: hz.tier
+          });
+        }
+      }
       return {
         leader: leader,
         tool: tool,
@@ -296,6 +308,7 @@
         orderGhost: orderGhost,
         hover: hover,
         survivors: survivors,
+        hives: hives,
         orderPalette: ORDER_TYPES.map(function (k, i) {
           return { kind: k, key: i + 1, name: ORDER_LABELS[k], on: orderType === k };
         }),

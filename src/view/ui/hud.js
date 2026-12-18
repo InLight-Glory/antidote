@@ -312,7 +312,8 @@
       '<b>Tab</b> next local player &middot; <b>L</b> pass leadership &middot; <b>M</b> Map &middot; <b>B</b> Defense (leader) &middot; ' +
       '<b>F</b> interact: loot / search POI / stockpile &middot; <b>P</b> mark POI &middot; <b>I</b> inventory &middot; <b>K</b> character (skills / gear / quests) &middot; <b>Esc</b> menu<br>' +
       '<b>Map (M)</b>: leader <b>1-3</b> build &middot; <b>O</b> order mode (1-8 orders, select survivors, click ground) &middot; <b>Space</b> tactical pause (safe) &middot; <b>P</b> ping<br>' +
-      '<b>Defense (B, leader near HQ)</b>: <b>1-7</b> wall / gate / dart / purge / flare tower / repel / mine &middot; <b>click</b> place &middot; <b>X</b> remove';
+      '<b>Defense (B, leader near HQ)</b>: <b>1-7</b> wall / gate / dart / purge / flare tower / repel / mine &middot; <b>click</b> place &middot; <b>X</b> remove<br>' +
+      '<b>Hive (tier 2+)</b>: lower infestation, then <b>F</b> near the hive to challenge the Broodmother · <b>X</b> skips the tutorial tip';
     var lastRoster = '';
     var lastStatus = '';
     var combat = createCombat(rootEl);
@@ -325,6 +326,14 @@
     var xpBar = bar(xpBox, 'xp');
     var questBox = el('div', 'hud-quest', rootEl);
     var lastQuest = '';
+    var bossBox = el('div', 'hud-boss', rootEl);
+    var bossLabel = el('div', 'hud-boss-label', bossBox);
+    var bossBar = bar(bossBox, 'boss');
+    var tipBox = el('div', 'hud-tip', rootEl);
+    var tipText = el('div', 'hud-tip-text', tipBox);
+    var tipMeta = el('div', 'hud-tip-meta', tipBox);
+    tipMeta.innerHTML = '<span class="dim">tutorial</span> · press <b>X</b> to skip';
+    var hivePrompt = el('div', 'hud-hiveprompt', rootEl);
 
     // view = { pointerLocked, canLock } from app.js (view-side state, not engine state).
     function update(vm, view) {
@@ -365,6 +374,18 @@
       }
       show(questBox, !!qh);
       if (qh !== lastQuest) { questBox.innerHTML = qh; lastQuest = qh; }
+      var boss = vm.boss;
+      show(bossBox, !!boss);
+      if (boss) {
+        bossLabel.textContent = boss.name.toUpperCase() + '  ·  phase ' + boss.phase + '  ·  ' + Math.ceil(boss.hp) + '/' + boss.maxHp + '  ·  ' + boss.dist + ' m';
+        bossBar.set(boss.hp / boss.maxHp);
+      }
+      var tip = vm.tutorial;
+      show(tipBox, !!tip);
+      if (tip) tipText.textContent = tip.text;
+      var hp = field && !v.panelOpen ? vm.hivePrompt : null;
+      show(hivePrompt, !!hp);
+      if (hp) { hivePrompt.textContent = hp.text; hivePrompt.className = 'hud-hiveprompt ' + hp.kind; }
       lockHint.style.display = field && v.canLock && !v.pointerLocked ? 'block' : 'none';
       var ah = (vm.alerts || []).slice(0, 5).map(function (al) {
         var t = al.type.replace(/_/g, ' ');
@@ -374,6 +395,7 @@
       }).join('');
       if (ah !== lastAlerts) { alertRail.innerHTML = ah; lastAlerts = ah; }
       var statusHtml = (a ? '<span class="tag mode-' + a.mode + '">' + MODE_LABEL[a.mode] + '</span>' +
+        (vm.hardcore ? ' <span class="tag act">HARDCORE</span>' : '') +
         (vm.tacticalPause ? ' <span class="tag act">PAUSE</span>' : '') +
         (field ? ' <span class="tag view">' + (a.view === 'third' ? '3RD PERSON' : '1ST PERSON') + '</span>' : '') +
         (a.vaulting ? ' <span class="tag act">VAULT</span>' : (field && !a.grounded ? ' <span class="tag act">AIR</span>' : '')) : '') +

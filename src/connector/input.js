@@ -172,6 +172,9 @@
           if (!o.onCharacter) return false;
           o.onCharacter();
           return true;
+        case 'KeyX':
+          if (o.onSkipTutorial && o.onSkipTutorial()) return true;
+          return false;
         case 'Escape':
           if (!o.onMenu) return false;
           o.onMenu();
