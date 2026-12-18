@@ -47,6 +47,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .tag.rain { background: #3a6f9a; }
 .hud-lockhint { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); background: rgba(0,0,0,0.55); padding: 6px 14px; border-radius: 8px; font-size: 13px; }
 .hud-help { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.45); padding: 6px 12px; border-radius: 8px; font-size: 12px; max-width: 92vw; text-align: center; line-height: 1.5; }
+.hud-alerts { position: absolute; top: 120px; right: 14px; width: 240px; display: flex; flex-direction: column; gap: 3px; }
+.hud-alerts .al { background: rgba(0,0,0,0.55); padding: 4px 8px; border-radius: 4px; font-size: 11px; border-left: 3px solid #56a8f5; }
+.hud-alerts .al.warn { border-left-color: #ff8a3d; }
+.hud-alerts .al.good { border-left-color: #3ddc84; }
+.hud-alerts .al.info { border-left-color: #56a8f5; }
 .hud-toasts { bottom: 132px; }
 .hud-toast.good { border-left: 3px solid #3ddc84; }
 

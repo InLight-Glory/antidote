@@ -41,7 +41,12 @@
     no_building: 'no building there',
     not_near_outpost: 'stand near the HQ (or a restored outpost) to open Defense',
     too_far: 'outside the outpost build radius',
-    bad_kind: 'cannot remove that here'
+    bad_kind: 'cannot remove that here',
+    pause_denied: 'pause needs solo/couch with everyone in the Haven',
+    bad_order: 'unknown order',
+    bad_role: 'unknown role',
+    bad_stance: 'unknown stance',
+    no_survivor: 'no survivor selected'
   };
 
   var ZONE_NAMES = ['Ashfield', 'Cold Hollow', 'Rustwater', 'Pinefall', 'Grey Acre', 'Lantern Rise', 'Briar Flats', 'Stillbrook',
@@ -126,12 +131,25 @@
       escorts: escorts,
       survivors: b.survivors.map(function (sv) {
         var pk = sv.perkId ? A.dataApi.perk(sv.perkId) : null;
-        return { id: sv.id, name: sv.name, kind: KIND_NAMES[sv.kindWas] || sv.kindWas, role: sv.role, trait: sv.trait, perk: pk ? pk.name : null, fsm: sv.fsm };
+        return {
+          id: sv.id, name: sv.name, kind: KIND_NAMES[sv.kindWas] || sv.kindWas,
+          role: sv.role, stance: sv.stance, trait: sv.trait, perk: pk ? pk.name : null, fsm: sv.fsm,
+          morale: sv.morale, hp: sv.hp, maxHp: sv.maxHp,
+          order: sv.order ? sv.order.type : null
+        };
       }),
       perks: perks,
       stats: b.stats,
-      appealSec: cfg.appeal.sec
+      appealSec: cfg.appeal.sec,
+      hqHp: b.hq.hp, hqMaxHp: b.hq.maxHp
     };
+  }
+
+  function alertsVm(state) {
+    var list = state.alerts || [];
+    return list.slice(-8).reverse().map(function (a) {
+      return { id: a.id, type: a.type, severity: a.severity, tick: a.tick, payload: a.payload };
+    });
   }
 
   function combatVm(state, ap) {
@@ -317,7 +335,9 @@
       marks: state.marks,
       combat: combatVm(state, ap),
       base: baseVm(state, ap),
-      zones: zonesVm(state, ap)
+      zones: zonesVm(state, ap),
+      alerts: alertsVm(state),
+      tacticalPause: !!(state.meta && state.meta.tacticalPause)
     };
   }
 
@@ -351,6 +371,24 @@
       case 'building_removed': return { text: (BUILDING_NAMES[e.kind] || e.kind) + ' removed', kind: 'info' };
       case 'poi_looted': return { text: nameOf(state, e.playerId) + ' searched the ' + (POI_NAMES[e.kind] || e.kind) + ': ' + itemsText(e.items, e.lost), kind: e.lost ? 'warn' : 'good' };
       case 'stockpile_deposit': return mine ? { text: 'Dropped ' + itemsText(e.items, 0) + ' at the stockpile', kind: 'good' } : null;
+      default: return null;
+    }
+  }
+
+  function formatOrders(e, state, session) {
+    switch (e.type) {
+      case 'survivor_order':
+        return { text: (e.order || 'order') + ' -> squad', kind: 'info' };
+      case 'survivor_role':
+        return { text: 'Role set to ' + e.role, kind: 'info' };
+      case 'survivor_stance':
+        return { text: 'Stance: ' + (e.preset || e.stance), kind: 'info' };
+      case 'survivor_died':
+        return { text: (e.name || 'A survivor') + ' fell' + (e.perkId ? ' - perk lost' : ''), kind: 'warn' };
+      case 'survivor_left_morale':
+        return { text: (e.name || 'A survivor') + ' left (morale ' + Math.round((e.morale || 0) * 100) + '%)', kind: 'warn' };
+      case 'tactical_pause':
+        return { text: e.on ? 'TACTICAL PAUSE' : 'Resumed', kind: e.on ? 'warn' : 'info' };
       default: return null;
     }
   }
@@ -464,7 +502,7 @@
         return session.isLocal(e.playerId) ? { text: nameOf(state, e.playerId) + ': ' + (e.view === 'third' ? 'third' : 'first') + ' person', kind: 'info' } : null;
       case 'hard_landing':
         return session.isLocal(e.playerId) ? { text: nameOf(state, e.playerId) + ': hard landing (' + e.height.toFixed(1) + ' m)', kind: 'warn' } : null;
-      default: return formatZone(e, state, session) || formatDefense(e, state, session) || formatCombat(e, state, session);
+      default: return formatZone(e, state, session) || formatDefense(e, state, session) || formatOrders(e, state, session) || formatCombat(e, state, session);
     }
   }
 

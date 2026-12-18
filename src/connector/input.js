@@ -125,6 +125,20 @@
         case 'KeyB':
           session.send(id, 'setMode', { mode: modeOf(id) === 'defense' ? 'field' : 'defense' });
           return true;
+        case 'Space': {
+          // M6 tactical pause: Space from Map (or while already paused) when canPause. Field Space stays jump.
+          var snap = session.snapshot();
+          var paused = !!(snap && snap.state.meta && snap.state.meta.tacticalPause);
+          var mode = modeOf(id);
+          if (paused || mode === 'map') {
+            if (snap && A.session.permissions.canPause(snap.state)) {
+              session.send(id, 'setTacticalPause', { on: !paused });
+              notify(paused ? 'Resumed' : 'Tactical pause - issue orders', paused ? 'info' : 'warn');
+              return true;
+            }
+          }
+          return false;
+        }
         case 'KeyF':
           session.send(id, 'interact', {});
           return true;
@@ -165,6 +179,11 @@
 
     function onKeyDown(e) {
       if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+      // Space: tactical pause from Map (or resume) takes priority over jump.
+      if (e.code === 'Space' && !e.repeat && action('Space')) {
+        e.preventDefault();
+        return;
+      }
       if (MOVE_KEYS[e.code]) {
         down[e.code] = true;
         sync();

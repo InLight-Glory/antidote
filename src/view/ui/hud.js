@@ -212,19 +212,34 @@
     }
 
     function paletteHtml(map) {
-      var html = '<div class="ph">MAP &middot; BUILD' + (map.leader ? '' : ' <span class="tag">leader only</span>') + '</div>';
-      html += map.palette.map(function (it) {
-        return '<div class="pi' + (it.on ? ' on' : '') + (it.affordable ? '' : ' poor') + (map.leader ? '' : ' off') + '"><b>' + it.key + '</b> ' + it.name +
-          ' <span class="dim">' + it.cost + '</span></div>';
-      }).join('');
+      var html = '';
+      if (map.orderMode) {
+        html += '<div class="ph">MAP &middot; ORDERS' + (map.leader ? '' : ' <span class="tag">leader only</span>') +
+          ' <span class="tag">O build</span></div>';
+        html += map.orderPalette.map(function (it) {
+          return '<div class="pi' + (it.on ? ' on' : '') + (map.leader ? '' : ' off') + '"><b>' + it.key + '</b> ' + it.name + '</div>';
+        }).join('');
+        html += '<div class="hv dim">Selected ' + (map.selected ? map.selected.length : 0) +
+          ' &middot; click survivor to select (Shift multi) &middot; click ground to issue &middot; F follow &middot; R retreat</div>';
+      } else {
+        html += '<div class="ph">MAP &middot; BUILD' + (map.leader ? '' : ' <span class="tag">leader only</span>') +
+          ' <span class="tag">O orders</span></div>';
+        html += map.palette.map(function (it) {
+          return '<div class="pi' + (it.on ? ' on' : '') + (it.affordable ? '' : ' poor') + (map.leader ? '' : ' off') + '"><b>' + it.key + '</b> ' + it.name +
+            ' <span class="dim">' + it.cost + '</span></div>';
+        }).join('');
+      }
       var g = map.ghost;
       if (g) html += '<div class="gs ' + (g.ok ? 'ok' : 'bad') + '">' + (g.ok ? 'Valid - click to place' : 'Invalid: ' + (GHOST_TEXT[g.reason] || g.reason)) + '</div>';
       var hv = map.hover;
       if (hv) {
         var zt = hv.zone ? (hv.zone.revealed ? hv.zone.name + ' &middot; ' + hv.zone.state + ' ' + hv.zone.infestation + '%' : 'unscouted zone') : 'unknown zone';
-        html += '<div class="hv dim">' + hv.x + ', ' + hv.z + ' &middot; ' + zt + (hv.building ? ' &middot; <b>' + hv.building.name + '</b>' + (map.leader ? ' (X removes)' : '') : '') + '</div>';
+        html += '<div class="hv dim">' + hv.x + ', ' + hv.z + ' &middot; ' + zt +
+          (hv.building ? ' &middot; <b>' + hv.building.name + '</b>' + (map.leader ? ' (X removes)' : '') : '') +
+          (hv.survivor ? ' &middot; <b>' + hv.survivor.name + '</b> (' + hv.survivor.role + ')' : '') + '</div>';
       }
-      html += '<div class="hv dim">' + (map.leader ? '1-3 pick &middot; click place &middot; Esc/0 clear &middot; ' : '') + 'RMB drag pan &middot; wheel zoom &middot; H recentre &middot; P ping cursor (scouts next zone)</div>';
+      html += '<div class="hv dim">' + (map.orderMode ? '' : (map.leader ? '1-3 pick &middot; click place &middot; Esc/0 clear &middot; ' : '')) +
+        'RMB drag pan &middot; wheel zoom &middot; H recentre &middot; P ping &middot; Space pause (safe)</div>';
       return html;
     }
 
@@ -296,22 +311,30 @@
       '<b>hold E</b> administer antidote<br>' +
       '<b>Tab</b> next local player &middot; <b>L</b> pass leadership &middot; <b>M</b> Map &middot; <b>B</b> Defense (leader) &middot; ' +
       '<b>F</b> interact: loot / search POI / stockpile &middot; <b>P</b> mark POI &middot; <b>I</b> inventory + crafting &middot; <b>Esc</b> menu (save / load)<br>' +
-      '<b>Map (M)</b>: leader <b>1-3</b> beacon / stockpile / marker &middot; <b>click</b> place &middot; <b>X</b> remove &middot; <b>P</b> ping cursor &middot; <b>RMB drag</b> pan &middot; <b>wheel</b> zoom<br>' +
-      '<b>Defense (B, leader near HQ)</b>: <b>1-7</b> wall / gate / dart / purge / flare tower / repel / mine &middot; <b>click</b> place &middot; <b>X</b> remove &middot; fortify before dusk';
+      '<b>Map (M)</b>: leader <b>1-3</b> build &middot; <b>O</b> order mode (1-8 orders, select survivors, click ground) &middot; <b>Space</b> tactical pause (safe) &middot; <b>P</b> ping<br>' +
+      '<b>Defense (B, leader near HQ)</b>: <b>1-7</b> wall / gate / dart / purge / flare tower / repel / mine &middot; <b>click</b> place &middot; <b>X</b> remove';
     var lastRoster = '';
     var lastStatus = '';
     var combat = createCombat(rootEl);
     var base = createBase(rootEl);
     var zones = createZones(rootEl);
+    var alertRail = el('div', 'hud-alerts', rootEl);
+    var lastAlerts = '';
 
     // view = { pointerLocked, canLock } from app.js (view-side state, not engine state).
     function update(vm, view) {
       var v = view || {};
       var a = vm.active;
       if (a) {
-        banner.className = 'hud-banner ' + (a.banner === 'SAFE' ? 'safe' : 'exposed');
-        bannerTitle.textContent = a.banner;
-        bannerDetail.textContent = a.detail;
+        if (vm.tacticalPause) {
+          banner.className = 'hud-banner exposed';
+          bannerTitle.textContent = 'PAUSED';
+          bannerDetail.textContent = 'Tactical pause - issue Map orders, Space to resume';
+        } else {
+          banner.className = 'hud-banner ' + (a.banner === 'SAFE' ? 'safe' : 'exposed');
+          bannerTitle.textContent = a.banner;
+          bannerDetail.textContent = a.detail;
+        }
       }
       var field = !!a && a.mode === 'field';
       crosshair.style.display = field && a.view !== 'third' ? 'block' : 'none';
@@ -319,7 +342,15 @@
       base.update(vm.base, field, !!v.panelOpen);
       zones.update(vm.zones, vm.map, vm.defense, field, !!v.panelOpen);
       lockHint.style.display = field && v.canLock && !v.pointerLocked ? 'block' : 'none';
+      var ah = (vm.alerts || []).slice(0, 5).map(function (al) {
+        var t = al.type.replace(/_/g, ' ');
+        if (al.payload && al.payload.side) t += ' ' + al.payload.side;
+        if (al.payload && al.payload.name) t += ' ' + al.payload.name;
+        return '<div class="al ' + al.severity + '">' + t + '</div>';
+      }).join('');
+      if (ah !== lastAlerts) { alertRail.innerHTML = ah; lastAlerts = ah; }
       var statusHtml = (a ? '<span class="tag mode-' + a.mode + '">' + MODE_LABEL[a.mode] + '</span>' +
+        (vm.tacticalPause ? ' <span class="tag act">PAUSE</span>' : '') +
         (field ? ' <span class="tag view">' + (a.view === 'third' ? '3RD PERSON' : '1ST PERSON') + '</span>' : '') +
         (a.vaulting ? ' <span class="tag act">VAULT</span>' : (field && !a.grounded ? ' <span class="tag act">AIR</span>' : '')) : '') +
         (vm.weather.raining ? ' <span class="tag rain">RAIN</span>' : '');

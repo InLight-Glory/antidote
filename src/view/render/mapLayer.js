@@ -267,13 +267,71 @@
       ghostRing.position.y = 0.3;
     }
 
+    // ---- survivors (M6) --------------------------------------------------------------------------
+    var svGroup = new T.Group();
+    scene.add(svGroup);
+    var svs = {};
+    var svMat = flat(0x6fe3a0);
+    var svSelMat = new T.MeshBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false });
+
+    function updateSurvivors(list, mapMode, camH) {
+      var seen = {};
+      var arr = list || [];
+      for (var i = 0; i < arr.length; i++) {
+        var s = arr[i];
+        seen[s.id] = true;
+        var r = svs[s.id];
+        if (!r) {
+          r = svs[s.id] = { g: new T.Group() };
+          r.body = part(r.g, geo.cyl, svMat, 0, 0.7, 0, 0.45, 1.4, 0.45);
+          r.ring = new T.Mesh(geo.ring, svSelMat.clone());
+          r.ring.position.y = 0.12;
+          r.g.add(r.ring);
+          svGroup.add(r.g);
+        }
+        r.g.position.set(s.x, ground(s.x, s.z), s.z);
+        var sc = mapMode ? MAP_SCALE : 1;
+        r.body.scale.set(sc, sc, sc);
+        r.ring.visible = !!s.selected || mapMode;
+        r.ring.scale.set(s.selected ? 4.5 : 2.8, 1, s.selected ? 4.5 : 2.8);
+        r.ring.material.color.setHex(s.selected ? 0xffe28a : 0x6fe3a0);
+        var label = mapMode ? (s.name + ' · ' + s.role + (s.order ? ' · ' + s.order : '')) : '';
+        if (label !== r.labelText) {
+          if (r.label) { r.g.remove(r.label); disposeSprite(r.label); r.label = null; }
+          if (label) {
+            r.label = textSprite([s.name, s.role + (s.order ? ' · ' + s.order : '')], s.selected ? '#ffe28a' : '#b8f0c8');
+            r.g.add(r.label);
+          }
+          r.labelText = label;
+        }
+        if (r.label) {
+          var w = Math.max(8, camH * 0.12);
+          r.label.scale.set(w, w * 160 / 512, 1);
+          r.label.position.set(0, 10, -w * 0.1);
+        }
+      }
+      for (var k in svs) {
+        if (seen[k]) continue;
+        svGroup.remove(svs[k].g);
+        disposeSprite(svs[k].label);
+        delete svs[k];
+      }
+    }
+
     function update(vm, cameraKind, camH, t) {
       var mapMode = cameraKind === 'map';
       var defMode = cameraKind === 'defense';
       updateZones(vm.zones, mapMode, camH);
       updateBuildings(vm.zones ? vm.zones.buildings : [], mapMode, defMode, camH, t);
+      updateSurvivors(mapMode && vm.map ? vm.map.survivors : [], mapMode, camH);
       var ghostSrc = mapMode && vm.map ? vm.map.ghost : (defMode && vm.defense ? vm.defense.ghost : null);
       updateGhost(ghostSrc);
+      if (mapMode && vm.map && vm.map.orderGhost) {
+        updateGhost({
+          kind: 'outpost_marker', x: vm.map.orderGhost.x, z: vm.map.orderGhost.z,
+          y: vm.map.orderGhost.y, ok: true, radius: 0.6
+        });
+      }
     }
 
     return { update: update };
