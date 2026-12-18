@@ -20,6 +20,8 @@
   function score(state, esc) {
     var c = cfg();
     var restored = state.combat ? state.combat.stats.restored : 0;
+    var appealBonus = 0;
+    if (A.rpg && esc.rescuerId) appealBonus = A.rpg.bonuses(state, esc.rescuerId).appealBonus || 0;
     var parts = {
       base: c.base,
       rescued: c.rescued,
@@ -28,7 +30,8 @@
       kind: c.kindMod[esc.kind] || 0,
       hurt: -c.hurtPenalty * (1 - Math.max(0, Math.min(1, esc.minVitals))),
       interrupted: esc.interrupted ? -c.interruptedPenalty : 0,
-      noise: A.combat.core.roll(state.worldSeed + '|' + esc.hostId + '|appeal') * c.noiseMax
+      noise: A.combat.core.roll(state.worldSeed + '|' + esc.hostId + '|appeal') * c.noiseMax,
+      rpg: appealBonus
     };
     var s = 0;
     for (var k in parts) {

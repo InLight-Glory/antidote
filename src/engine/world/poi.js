@@ -56,6 +56,13 @@
     return out;
   }
 
+  function applyPlayerLootBonus(state, p, items) {
+    if (!A.rpg || !items.length) return items;
+    var extra = A.rpg.bonuses(state, p.id).lootBonus || 0;
+    if (extra > 0) items[0].qty += extra;
+    return items;
+  }
+
   // Nearest POI whose footprint is within interactRange of the player (3x3 chunks around them).
   function nearest(state, p) {
     var cc = A.world.chunks.chunkCoordsAt(p.x, p.z);
@@ -87,7 +94,8 @@
     if (!near) return null;
     if (isLooted(state, near.key, near.poi.id)) return { ok: false, reason: 'already_looted' };
     A.base.core.equipPlayer(p);
-    var items = rollInterior(state, near.key, near.poi);
+    if (A.rpg) A.rpg.ensurePack(state, p);
+    var items = applyPlayerLootBonus(state, p, rollInterior(state, near.key, near.poi));
     var lost = 0;
     for (var k = 0; k < items.length; k++) lost += A.base.inventory.add(p.inv, items[k].itemId, items[k].qty);
     markLooted(state, near.key, near.poi.id);

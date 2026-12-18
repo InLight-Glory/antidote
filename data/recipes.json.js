@@ -52,6 +52,42 @@
           "item": "purge_canister",
           "qty": 2
         }
+      },
+      "craft_vest": {
+        "name": "Cloth Vest",
+        "module": "workshop",
+        "in": {
+          "scrap": 3,
+          "wood": 2
+        },
+        "out": {
+          "item": "vest_cloth",
+          "qty": 1
+        }
+      },
+      "craft_boots": {
+        "name": "Work Boots",
+        "module": "workshop",
+        "in": {
+          "scrap": 2,
+          "metal": 1
+        },
+        "out": {
+          "item": "boots_work",
+          "qty": 1
+        }
+      },
+      "craft_pack_frame": {
+        "name": "Pack Frame",
+        "module": "workshop",
+        "in": {
+          "metal": 3,
+          "components": 2
+        },
+        "out": {
+          "item": "pack_frame",
+          "qty": 1
+        }
       }
     }
   };

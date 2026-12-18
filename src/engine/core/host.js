@@ -28,6 +28,7 @@
       base: null,
       zones: null,
       raid: null,
+      quests: null,
       meta: { saveVersion: A.base.core.SAVE_VERSION },
       marks: {},
       ids: {}
@@ -35,6 +36,7 @@
     st.base = A.base.core.createState(st);
     st.zones = A.world.zones.createState(st);
     st.raid = A.base.raid.createState();
+    st.quests = A.rpg.createQuests();
     st.alerts = [];
     st.meta.tacticalPause = false;
     return st;
@@ -48,6 +50,7 @@
       A.base.core.migrate(state);
       A.world.zones.migrate(state);
       A.base.raid.migrate(state);
+      A.rpg.migrate(state);
     }
     var bus = A.events.createEventBus();
     var log = [];
@@ -124,6 +127,8 @@
       events = events.concat(A.world.defense.step(state, dt, []));
       // Survivors RTS after raid/defense so morale/alerts see this tick's events.
       events = events.concat(A.base.orders.step(state, dt, events));
+      // RPG XP/quests after combat/base/zone/raid events so grants see this tick.
+      events = events.concat(A.rpg.step(state, dt, events));
       events = events.concat(A.world.chunks.stepStreaming(state));
       emitAll(events);
       bus.emit('tick', { tick: state.tick });

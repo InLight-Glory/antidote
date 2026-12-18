@@ -115,18 +115,23 @@
     return out;
   }
 
-  function weaponRange(p) {
+  // weaponRange(p) or weaponRange(state, p) — state enables RPG rangeMul.
+  function weaponRange(a, b) {
+    var state = b !== undefined ? a : null;
+    var p = b !== undefined ? b : a;
     var w = C().weapons[p.weapon];
-    return p.weapon === 'baton' ? w.range : (p.aim ? w.range : w.hipRange);
+    var base = p.weapon === 'baton' ? w.range : (p.aim ? w.range : w.hipRange);
+    if (state && A.rpg) return base * A.rpg.bonuses(state, p.id).rangeMul;
+    return base;
   }
 
   // What the reticle is on (HUD only): any host or swarm unit, first along the ray.
   function traceAim(state, p) {
     if (!state.combat || !p || p.mode !== 'field') return null;
     var o = eyeOf(p), d = aimDir(p);
-    var r = trace(state, o, d, C().weapons.tranq.range, hostCands(state).concat(swarmCands(state)));
+    var r = trace(state, o, d, C().weapons.tranq.range * (A.rpg ? A.rpg.bonuses(state, p.id).rangeMul : 1), hostCands(state).concat(swarmCands(state)));
     if (!r.unit) return null;
-    return { kind: r.kind, id: r.unit.id, unitKind: r.unit.kind, fsm: r.unit.fsm, dist: r.t, head: r.head, inRange: r.t <= weaponRange(p) };
+    return { kind: r.kind, id: r.unit.id, unitKind: r.unit.kind, fsm: r.unit.fsm, dist: r.t, head: r.head, inRange: r.t <= weaponRange(state, p) };
   }
 
   function tracer(state, kind, o, d, t, hit) {
@@ -147,7 +152,9 @@
     if (p.mag[p.weapon] >= w.mag) return { ok: false, reason: 'full' };
     A.base.inventory.ensureBelt(p, w.ammo, w.mag - p.mag[p.weapon]);
     if (!(p.ammo[w.ammo] > 0)) return { ok: false, reason: 'no_ammo' };
-    p.reloadTimer = w.reloadSec;
+    var mul = A.rpg ? A.rpg.bonuses(state, p.id).reloadMul : 1;
+    p.reloadDuration = w.reloadSec * mul;
+    p.reloadTimer = p.reloadDuration;
     events.push({ type: 'reload_start', playerId: p.id, weapon: p.weapon });
     return { ok: true };
   }
@@ -171,7 +178,7 @@
     p.fireCd = w.cooldown;
     var o = eyeOf(p), d = aimDir(p);
     var nz = A.dataApi.balance().noise;
-    var range = weaponRange(p);
+    var range = weaponRange(state, p);
     if (p.weapon === 'tranq') {
       var r = trace(state, o, d, range, hostCands(state));
       tracer(state, 'dart', o, d, r.impactT, !!r.unit);
@@ -203,6 +210,7 @@
     A.combat.noise.emit(state, { x: p.x, z: p.z, r: A.dataApi.bal('noise.baton'), kind: 'baton', by: p.id });
     var fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     var cosArc = Math.cos(w.arcDeg * Math.PI / 360);
+    var range = weaponRange(state, p);
     var cands = [];
     var hs = state.combat.hosts;
     for (var i = 0; i < hs.length; i++) if (A.combat.hosts.isWild(hs[i])) cands.push({ u: hs[i], kind: 'host', r: hostDims(hs[i]).radius });
@@ -213,11 +221,12 @@
       var c = cands[k];
       var dx = c.u.x - p.x, dz = c.u.z - p.z;
       var d = Math.sqrt(dx * dx + dz * dz);
-      if (d - c.r > w.range) continue;
+      if (d - c.r > range) continue;
       if (d > 1e-6 && (fx * dx + fz * dz) / d < cosArc) continue;
       if (d < bd) { bd = d; best = c; }
     }
-    if (best && best.kind === 'swarm') A.combat.swarm.damage(state, best.u, w.dmg, p, events);
+    var dmg = w.dmg * (A.rpg ? A.rpg.bonuses(state, p.id).batonDmgMul : 1);
+    if (best && best.kind === 'swarm') A.combat.swarm.damage(state, best.u, dmg, p, events);
     else if (best) A.combat.hosts.shove(state, best.u, p, events);
     events.push({ type: 'swing', playerId: p.id, targetId: best ? best.u.id : null, kind: best ? best.kind : null });
   }
@@ -279,7 +288,10 @@
   // starter amounts.
   function havenCare(state, p, dt, events) {
     var c = C();
-    if (p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + c.havenHealPerSec * A.base.outpost.healMul(state, p) * dt);
+    if (p.hp < p.maxHp) {
+      var healMul = A.base.outpost.healMul(state, p) * (A.rpg ? A.rpg.bonuses(state, p.id).havenHealMul : 1);
+      p.hp = Math.min(p.maxHp, p.hp + c.havenHealPerSec * healMul * dt);
+    }
     var kit = c.starterKit;
     var changed = false;
     var w = c.weapons;
@@ -325,7 +337,9 @@
       if (p.sprinting) {
         p.noiseCd -= dt;
         if (p.noiseCd <= 0) {
-          A.combat.noise.emit(state, { x: p.x, z: p.z, r: nz.sprint * A.base.survivors.perkMul(state, 'noise_mult'), kind: 'sprint', by: p.id });
+          var sprintR = nz.sprint * A.base.survivors.perkMul(state, 'noise_mult') *
+            (A.rpg ? A.rpg.bonuses(state, p.id).sprintNoiseMul : 1);
+          A.combat.noise.emit(state, { x: p.x, z: p.z, r: sprintR, kind: 'sprint', by: p.id });
           p.noiseCd = nz.sprintEverySec;
         }
       } else {

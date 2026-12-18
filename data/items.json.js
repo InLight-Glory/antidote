@@ -70,6 +70,42 @@
         "kind": "gadget",
         "stack": 3,
         "behavior": "lure_one"
+      },
+      "vest_cloth": {
+        "name": "Cloth Vest",
+        "kind": "gear",
+        "stack": 1,
+        "slot": "vest"
+      },
+      "headlamp_basic": {
+        "name": "Headlamp",
+        "kind": "gear",
+        "stack": 1,
+        "slot": "headlamp"
+      },
+      "boots_work": {
+        "name": "Work Boots",
+        "kind": "gear",
+        "stack": 1,
+        "slot": "boots"
+      },
+      "gloves_grip": {
+        "name": "Grip Gloves",
+        "kind": "gear",
+        "stack": 1,
+        "slot": "gloves"
+      },
+      "charm_hope": {
+        "name": "Charm of Hope",
+        "kind": "gear",
+        "stack": 1,
+        "slot": "charm"
+      },
+      "pack_frame": {
+        "name": "Pack Frame",
+        "kind": "gear",
+        "stack": 1,
+        "slot": "backpack"
       }
     },
     "lootTables": {
@@ -132,6 +168,18 @@
         },
         {
           "item": "lure",
+          "weight": 1,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "item": "vest_cloth",
+          "weight": 1,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "item": "gloves_grip",
           "weight": 1,
           "min": 1,
           "max": 1

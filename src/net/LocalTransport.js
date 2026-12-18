@@ -39,9 +39,10 @@
     return {
       kind: 'local',
       clientId: clientId,
-      join: function (name) {
+      join: function (name, joinOpts) {
         if (closed) return { ok: false, reason: 'closed' };
-        var res = host.addPlayer({ name: name, clientId: clientId });
+        var jo = joinOpts || {};
+        var res = host.addPlayer({ name: name, clientId: clientId, origin: jo.origin });
         dirty = true;
         return res;
       },

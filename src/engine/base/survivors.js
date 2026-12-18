@@ -231,7 +231,14 @@
           esc.appealProgress = 0;
           out.push({ type: 'appeal_start', hostId: h.id, kind: h.kind, playerId: esc.rescuerId });
         } else if (esc.fsm === 'waiting') {
-          var back = playerNear(state, h, cfg.escort.waitResumeDist, false);
+          var resumeDist = cfg.escort.waitResumeDist;
+          if (A.rpg) {
+            var rps = A.session.players.list(state);
+            for (var ri = 0; ri < rps.length; ri++) {
+              resumeDist = Math.max(resumeDist, cfg.escort.waitResumeDist + (A.rpg.bonuses(state, rps[ri].id).escortResumeAdd || 0));
+            }
+          }
+          var back = playerNear(state, h, resumeDist, false);
           if (back) {
             esc.fsm = 'escorting';
             esc.rescuerId = back.id;

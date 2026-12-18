@@ -36,6 +36,7 @@
   // M2 saves (no base, no backpack, no meta) gain an HQ with its starting stash and empty packs.
   // M5: HQ gains core hp; raid state is created; defense solids resync.
   // M6: survivor orders fields + alerts + tacticalPause.
+  // M7: RPG migrate runs from host after this.
   function migrate(state) {
     if (!state.base) state.base = createState(state);
     if (!state.meta) state.meta = { saveVersion: SAVE_VERSION };
@@ -98,7 +99,10 @@
       var p = A.session.players.byId(state, e.playerId);
       if (!p) continue;
       equipPlayer(p);
+      if (A.rpg) A.rpg.ensurePack(state, p);
       var items = rollLoot(state, e.id, lootTableOf(state, e.chunk, e.id));
+      var lootBonus = A.rpg ? (A.rpg.bonuses(state, p.id).lootBonus || 0) : 0;
+      if (lootBonus > 0 && items.length) items[0].qty += lootBonus;
       var lost = 0;
       for (var k = 0; k < items.length; k++) lost += I().add(p.inv, items[k].itemId, items[k].qty);
       e.items = items;

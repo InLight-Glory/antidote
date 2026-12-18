@@ -7,6 +7,7 @@
     "data/items.json.js",
     "data/perks.json.js",
     "data/recipes.json.js",
+    "data/rpg.json.js",
     "data/_hash.json.js"
   ],
   "engine": [
@@ -42,6 +43,7 @@
     "src/engine/world/poi.js",
     "src/engine/world/defense.js",
     "src/engine/base/raid.js",
+    "src/engine/rpg/rpg.js",
     "src/engine/core/host.js"
   ],
   "net": [

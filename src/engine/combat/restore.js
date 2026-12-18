@@ -12,8 +12,12 @@
 
   function hostById(state, id) { return K().byId(state.combat.hosts, id); }
 
-  // Field Medic survivors shorten the hold.
-  function administerSec(state) { return R().administerSec * A.base.survivors.perkMul(state, 'cure_time_mult'); }
+  // Field Medic survivors + Restorer skills / Field Medic origin shorten the hold.
+  function administerSec(state, p) {
+    var mul = A.base.survivors.perkMul(state, 'cure_time_mult');
+    if (p && A.rpg) mul *= A.rpg.bonuses(state, p.id).administerMul;
+    return R().administerSec * mul;
+  }
 
   // Nearest stunned host within administerRange of player p.
   function administerTarget(state, p) {
@@ -110,7 +114,7 @@
       var every = Math.round(A.dataApi.bal('noise.administerEverySec') * state.hz);
       p.administering.t += dt;
       if (Math.round(p.administering.t * state.hz) % every === 0) emitAdminNoise(state, p, h);
-      if (p.administering.t >= administerSec(state) - 1e-9) complete(state, p, h, events);
+      if (p.administering.t >= administerSec(state, p) - 1e-9) complete(state, p, h, events);
       return;
     }
     if (!p.administerHeld || p.mode !== 'field' || p.hp <= 0) return;

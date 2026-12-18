@@ -139,7 +139,11 @@
       zone: A.world.zones.keyAt(chk.x, chk.z), by: p.id, tick: state.tick,
       outpostId: chk.outpostId, cd: 0, pulseAt: 0
     };
-    if (d.hp) { b.hp = d.hp; b.maxHp = d.hp; }
+    if (d.hp) {
+      var hpMul = (A.rpg && isWall(payload.kind)) ? A.rpg.bonuses(state, p.id).wallHpMul : 1;
+      var hp = Math.round(d.hp * hpMul);
+      b.hp = hp; b.maxHp = hp;
+    }
     state.world.buildings.push(b);
     if (d.solid) syncSolids(state);
     return {

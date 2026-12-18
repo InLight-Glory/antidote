@@ -339,6 +339,44 @@
     apply: function (state, cmd) { return A.session.players.remove(state, cmd.playerId); }
   });
 
+  // ---- M7 RPG. Unlock skills / equip gear; origin is chosen at addPlayer. ----
+
+  register({
+    type: 'unlockSkill',
+    leaderOnly: false,
+    validate: function (p) {
+      return typeof p.tree === 'string' && typeof p.node === 'string' && p.tree.length < 32 && p.node.length < 32
+        ? null : 'bad_payload';
+    },
+    apply: function (state, cmd) {
+      return A.rpg.unlockSkill(state, A.session.players.byId(state, cmd.playerId), cmd.payload.tree, cmd.payload.node);
+    }
+  });
+
+  register({
+    type: 'equipGear',
+    leaderOnly: false,
+    validate: function (p) {
+      if (typeof p.slot !== 'string' || p.slot.length > 24) return 'bad_payload';
+      if (!Number.isInteger(p.invIndex) || p.invIndex < 0 || p.invIndex > 255) return 'bad_payload';
+      return null;
+    },
+    apply: function (state, cmd) {
+      return A.rpg.equipGear(state, A.session.players.byId(state, cmd.playerId), cmd.payload.slot, cmd.payload.invIndex);
+    }
+  });
+
+  register({
+    type: 'unequipGear',
+    leaderOnly: false,
+    validate: function (p) {
+      return typeof p.slot === 'string' && p.slot.length <= 24 ? null : 'bad_payload';
+    },
+    apply: function (state, cmd) {
+      return A.rpg.unequipGear(state, A.session.players.byId(state, cmd.playerId), cmd.payload.slot);
+    }
+  });
+
   A.session = A.session || {};
   A.session.commandset = {
     get: function (type) { return Object.prototype.hasOwnProperty.call(defs, type) ? defs[type] : null; },

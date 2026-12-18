@@ -92,11 +92,14 @@
       vaulting: null,
       intent: emptyIntent(false),
       safe: true,
-      invulnerable: false
+      invulnerable: false,
+      rpg: A.rpg.createRpg(o.origin)
     };
     A.combat.core.equip(p);
     A.base.core.equipPlayer(p);
     slots[slot] = p;
+    A.rpg.applyMaxHp(p, state);
+    A.rpg.ensurePack(state, p);
     var events = [{ type: 'player_joined', playerId: p.id, slot: slot }];
     if (state.players.leaderSlot < 0 || !slots[state.players.leaderSlot]) {
       state.players.leaderSlot = slot;

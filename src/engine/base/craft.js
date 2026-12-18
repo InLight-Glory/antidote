@@ -16,11 +16,15 @@
     return I().count(p.inv, itemId) + (b ? I().count(b.stash, itemId) + (b.stockpile[itemId] || 0) : 0);
   }
 
+  function needOf(state, p, recipe, itemId) {
+    return A.rpg ? A.rpg.craftNeed(state, p, itemId, recipe.in[itemId]) : recipe.in[itemId];
+  }
+
   function missing(state, p, recipe) {
     var out = {};
     var any = false;
     for (var k in recipe.in) {
-      var short = recipe.in[k] - have(state, p, k);
+      var short = needOf(state, p, recipe, k) - have(state, p, k);
       if (short > 0) { out[k] = short; any = true; }
     }
     return any ? out : null;
@@ -37,7 +41,7 @@
     var keys = Object.keys(recipe.in).sort();
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
-      var need = recipe.in[k];
+      var need = needOf(state, p, recipe, k);
       need -= I().remove(pack, k, need);
       need -= I().remove(stash, k, need);
       var fromPile = Math.min(need, pile[k] || 0);
