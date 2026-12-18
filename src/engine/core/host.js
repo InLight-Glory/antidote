@@ -35,6 +35,8 @@
     st.base = A.base.core.createState(st);
     st.zones = A.world.zones.createState(st);
     st.raid = A.base.raid.createState();
+    st.alerts = [];
+    st.meta.tacticalPause = false;
     return st;
   }
 
@@ -103,6 +105,13 @@
         var r = results[i];
         events = events.concat(r.ok ? r.events : [rejected(r.cmd, r.reason)]);
       }
+      // M6 tactical pause: commands still apply (orders / pause toggle) but the world clock freezes.
+      if (state.meta && state.meta.tacticalPause) {
+        events = events.concat(A.session.permissions.refreshAll(state));
+        emitAll(events);
+        bus.emit('tick', { tick: state.tick, paused: true });
+        return { tick: state.tick, events: events, paused: true };
+      }
       events = events.concat(A.session.players.stepMovement(state, dt));
       events = events.concat(A.session.permissions.refreshAll(state));
       var clockEv = A.clock.stepTicks(state.clock, 1);
@@ -113,6 +122,8 @@
       events = events.concat(A.world.zones.step(state, dt, events));
       events = events.concat(A.base.raid.step(state, dt, clockEv));
       events = events.concat(A.world.defense.step(state, dt, []));
+      // Survivors RTS after raid/defense so morale/alerts see this tick's events.
+      events = events.concat(A.base.orders.step(state, dt, events));
       events = events.concat(A.world.chunks.stepStreaming(state));
       emitAll(events);
       bus.emit('tick', { tick: state.tick });

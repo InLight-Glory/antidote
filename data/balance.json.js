@@ -390,13 +390,14 @@
       "survivors": {
         "postRadius": 11,
         "yieldSec": 120,
+        "hp": 40,
         "roles": {
           "drifter": {
-            "role": "scavenger",
+            "role": "scout",
             "yield": "scrap"
           },
           "howler": {
-            "role": "forager",
+            "role": "farmer",
             "yield": "food"
           },
           "brute": {
@@ -431,6 +432,65 @@
           "stubborn"
         ]
       }
+    },
+    "orders": {
+      "roles": [
+        "guard",
+        "medic",
+        "builder",
+        "hauler",
+        "scout",
+        "farmer",
+        "radio"
+      ],
+      "roleYield": {
+        "guard": "scrap",
+        "medic": "components",
+        "builder": "wood",
+        "hauler": "metal",
+        "scout": "scrap",
+        "farmer": "food",
+        "radio": "components"
+      },
+      "defaultRole": {
+        "drifter": "scout",
+        "howler": "farmer",
+        "brute": "hauler"
+      },
+      "orderTypes": [
+        "move",
+        "hold",
+        "patrol",
+        "follow",
+        "man_post",
+        "gather",
+        "retreat",
+        "assist_cure"
+      ],
+      "stances": [
+        "hold",
+        "defend",
+        "aggressive",
+        "skittish"
+      ],
+      "gatherSec": 4,
+      "gatherRange": 1.2,
+      "followRange": 3.5,
+      "assistRange": 2.5,
+      "skittishRange": 10,
+      "skittishSec": 3,
+      "leaveAt": 0.2,
+      "leaveSec": 20,
+      "morale": {
+        "survivedRaid": 0.08,
+        "failedRaid": -0.12,
+        "wallBreached": -0.1,
+        "hqHit": -0.05,
+        "peerDied": -0.2,
+        "decayPerDay": 0.02
+      },
+      "alertsMax": 16,
+      "survivorRadius": 0.4
     },
     "zones": {
       "startInfestation": 40,

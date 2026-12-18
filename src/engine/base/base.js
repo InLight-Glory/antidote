@@ -35,6 +35,7 @@
 
   // M2 saves (no base, no backpack, no meta) gain an HQ with its starting stash and empty packs.
   // M5: HQ gains core hp; raid state is created; defense solids resync.
+  // M6: survivor orders fields + alerts + tacticalPause.
   function migrate(state) {
     if (!state.base) state.base = createState(state);
     if (!state.meta) state.meta = { saveVersion: SAVE_VERSION };
@@ -45,6 +46,7 @@
     }
     if (!state.raid) state.raid = A.base.raid.createState();
     if (A.world.defense) A.world.defense.migrate(state);
+    if (A.base.orders) A.base.orders.migrate(state);
     var ps = A.session.players.list(state);
     for (var i = 0; i < ps.length; i++) equipPlayer(ps[i]);
   }

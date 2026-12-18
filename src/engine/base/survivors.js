@@ -180,16 +180,22 @@
 
   function join(state, esc, h, res, out) {
     var sb = B().survivors;
-    var role = sb.roles[h.kind] || { role: 'helper', yield: 'scrap' };
+    var orders = A.dataApi.balance().orders;
+    var role = (orders && orders.defaultRole && orders.defaultRole[h.kind]) ||
+      ((sb.roles[h.kind] && sb.roles[h.kind].role) || 'scout');
     var post = nextPost(state);
+    var hp = sb.hp || 40;
     var sv = {
       id: A.ids.nextId(state, 'sv'), hostId: h.id,
       name: pickFrom(state, h, sb.names, 'name'), kindWas: h.kind,
-      trait: pickFrom(state, h, sb.traits, 'trait'), role: role.role,
+      trait: pickFrom(state, h, sb.traits, 'trait'), role: role,
+      stance: 'defend',
       morale: Math.round(Math.max(0, Math.min(1, res.score)) * 100) / 100, loyalty: 0.5,
       perkId: pickPerk(state, h),
-      x: h.x, y: h.y, z: h.z, yaw: h.yaw, fsm: 'idle', postX: post.x, postZ: post.z,
-      joinedTick: state.tick, yieldTimer: 0
+      x: h.x, y: h.y, z: h.z, yaw: h.yaw, fsm: 'manning', postX: post.x, postZ: post.z,
+      joinedTick: state.tick, yieldTimer: 0,
+      hp: hp, maxHp: hp, order: { type: 'man_post', x: post.x, z: post.z, targetId: null, issuedTick: 0 },
+      leaveTimer: 0, gatherTimer: 0, skittishTimer: 0, patrolOut: true
     };
     state.base.survivors.push(sv);
     state.base.stats.joined++;
@@ -266,32 +272,8 @@
     b.escorts = keep;
   }
 
-  // Survivors walk to their post around the HQ, then work: one unit of their role's resource into
-  // the stockpile every yieldSec.
-  function stepSurvivors(state, dt, out) {
-    var sb = B().survivors;
-    var hq = state.base.hq;
-    var sv = state.base.survivors;
-    for (var i = 0; i < sv.length; i++) {
-      var s = sv[i];
-      var dm = A.dataApi.balance().combat.hosts[s.kindWas] || A.dataApi.balance().combat.hosts.drifter;
-      if (s.fsm !== 'working') {
-        if (K().seek(state, s, s.postX, s.postZ, dm.walk * 1.5, dt, 0.2, dm.radius, dm.height)) {
-          s.fsm = 'working';
-          s.yaw = K().yawTo(hq.x - s.x, hq.z - s.z);
-        }
-        continue;
-      }
-      s.yieldTimer += dt;
-      if (s.yieldTimer >= sb.yieldSec - 1e-9) {
-        s.yieldTimer = 0;
-        var role = sb.roles[s.kindWas];
-        var item = role ? role.yield : 'scrap';
-        state.base.stockpile[item] = (state.base.stockpile[item] || 0) + 1;
-        out.push({ type: 'survivor_yield', survivorId: s.id, itemId: item, qty: 1 });
-      }
-    }
-  }
+  // M6: unit AI runs from host.tick via orders.step (after raid events so morale sees them).
+  function stepSurvivors(/* state, dt, out */) {}
 
   A.base.survivors = {
     escortOf: escortOf,

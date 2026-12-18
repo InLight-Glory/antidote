@@ -224,6 +224,65 @@
     }
   });
 
+  // ---- M6 Survivors RTS. Orders from Map (or any mode while tactical pause). Pause needs canPause.
+
+  register({
+    type: 'setTacticalPause',
+    leaderOnly: false,
+    validate: function (p) { return typeof p.on === 'boolean' ? null : 'bad_payload'; },
+    apply: function (state, cmd) {
+      if (!A.session.permissions.canPause(state)) return { ok: false, reason: 'pause_denied' };
+      if (!state.meta) state.meta = { saveVersion: A.base.core.SAVE_VERSION };
+      var on = !!cmd.payload.on;
+      if (!!state.meta.tacticalPause === on) return { ok: true };
+      state.meta.tacticalPause = on;
+      return { ok: true, events: [{ type: 'tactical_pause', on: on, playerId: cmd.playerId }] };
+    }
+  });
+
+  register({
+    type: 'survivorOrder',
+    leaderOnly: true,
+    validate: function (p) {
+      if (!Array.isArray(p.ids) || !p.ids.length || p.ids.length > 16) return 'bad_payload';
+      for (var i = 0; i < p.ids.length; i++) if (typeof p.ids[i] !== 'string' || p.ids[i].length > 32) return 'bad_payload';
+      if (A.base.orders.ORDERS().indexOf(p.order) < 0) return 'bad_payload';
+      var lim = A.dataApi.bal('world.limit');
+      if (p.x !== undefined && !finiteIn(p.x, -lim, lim)) return 'bad_payload';
+      if (p.z !== undefined && !finiteIn(p.z, -lim, lim)) return 'bad_payload';
+      if (p.targetId !== undefined && (typeof p.targetId !== 'string' || p.targetId.length > 32)) return 'bad_payload';
+      return null;
+    },
+    apply: function (state, cmd) {
+      return A.base.orders.issueOrder(state, A.session.players.byId(state, cmd.playerId), cmd.payload);
+    }
+  });
+
+  register({
+    type: 'setSurvivorRole',
+    leaderOnly: true,
+    validate: function (p) {
+      if (typeof p.id !== 'string' || p.id.length > 32) return 'bad_payload';
+      return A.base.orders.ROLES().indexOf(p.role) < 0 ? 'bad_payload' : null;
+    },
+    apply: function (state, cmd) {
+      return A.base.orders.setRole(state, cmd.payload.id, cmd.payload.role);
+    }
+  });
+
+  register({
+    type: 'setStance',
+    leaderOnly: true,
+    validate: function (p) {
+      if (!Array.isArray(p.ids) || !p.ids.length || p.ids.length > 16) return 'bad_payload';
+      var ok = A.base.orders.STANCES().indexOf(p.stance) >= 0 || p.stance === 'auto_defend' || p.stance === 'auto_work';
+      return ok ? null : 'bad_payload';
+    },
+    apply: function (state, cmd) {
+      return A.base.orders.setStance(state, cmd.payload.ids, cmd.payload.stance);
+    }
+  });
+
   // ---- M5 Defense fortifications. Leader only, from Defense mode; validity in world.defense.check.
 
   register({
