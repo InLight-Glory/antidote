@@ -321,8 +321,9 @@ PART F. ROADMAP (each milestone ends playable)
   M3  [BUILT]   Outpost & escort: HQ, appeal, perks, stash + grid inventory,
                 crafting, saves.  (as-built: docs/iceberg.md "L4 - M3
                 as-built"; tests T35-T43)
-  M4  [PLANNED] Zones & the Map: zone grid, infestation/heat, beacon capture,
+  M4  [BUILT]   Zones & the Map: zone grid, infestation/heat, beacon capture,
                 live top-down Map view with building placement, POI buildings.
+                (as-built: docs/iceberg.md "L4 - M4 as-built"; tests T44-T50)
   M5  [PLANNED] Base build + tower defense: isometric Defense view, walls/
                 turrets/traps, raid pathing, forecast, economy.
   M6  [PLANNED] Survivors RTS: roles, Map-view orders, tactical pause rules,

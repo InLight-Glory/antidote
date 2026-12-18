@@ -1,6 +1,6 @@
 # ANTIDOTE - Iceberg (architecture L1-L4)
 
-Project: **antidote2**. Status: **S3 / M3 BUILT**; **S4 / M4 in progress** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
+Project: **antidote2**. Status: **S4 / M4 BUILT** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
 Rules: `docs/STANDARDS.md`. Stages: `docs/STAGES.md`. Design summary: `docs/ANTIDOTE_OVERHAUL_SUMMARY.md`.
 
 ---
@@ -28,8 +28,8 @@ View  ->  Connector  ->  [Transport]  ->  Engine (session host)  ->  Data
 
 Engine subsystems: **core** (rng, events, ids, data, clock, commands, host), **session** (players,
 permissions, commandset), **world** (chunks, collision, weather), **combat** (noise, senses, weapons, hosts,
-swarm, restore; M2), **base** (outpost, inventory, craft, appeal, survivors; M3). Later stages add zones,
-TD, RTS orders, rpg.
+swarm, restore; M2), **base** (outpost, inventory, craft, appeal, survivors; M3); M4 adds zones, beacon,
+build and poi to **world**. Later stages add TD, RTS orders, rpg.
 
 ## L3 - Module map and data flow
 
@@ -38,15 +38,15 @@ data/                     balance.json items.json perks.json recipes.json  (+ GE
 src/manifest.json         load order (groups: data, engine, net, connector, view, boot)
 src/engine/core/          rng events ids data clock commands host
 src/engine/session/       players permissions commandset
-src/engine/world/         chunks collision weather
+src/engine/world/         chunks collision weather zones beacon build poi (zones..poi load after base/)
 src/engine/combat/        combat noise senses weapons hosts swarm restore
 src/engine/base/          outpost inventory craft appeal survivors base
 src/net/                  LocalTransport
-src/connector/            dataConnector sessionConnector input worldConnector hudConnector saveConnector app
-src/view/render/          cameraRig weatherFx actors renderer
+src/connector/            dataConnector sessionConnector input worldConnector hudConnector mapConnector saveConnector app
+src/view/render/          cameraRig weatherFx actors mapLayer renderer
 src/view/ui/              hud panels title harness.css
 tools/                    load-engine sync-data make-golden-rng
-tests/                    lib run engine/m0.test.js engine/m1.test.js engine/m2.test.js engine/m3.test.js golden/rng.json
+tests/                    lib run engine/m0.test.js ... engine/m4.test.js golden/rng.json
 index.html                thin shell: data mirrors, then manifest scripts
 archive/fps_v1_2026-12-17 previous build, byte-identical
 ```
@@ -69,7 +69,8 @@ Input flow: key event -> `connector/input` -> `session.send(playerId, type, payl
 | saveConnector | `localStorage` (`antidote2.m3.save`) | encode/decode save payloads around `host.getState()` | title (Continue), panels (Esc menu) |
 | input | key events, pointer-locked mouse deltas and buttons (targets from app) | `input` (one per frame via `flush`, carries look deltas and `aim`), `setView`, `setMode`, `passLeadership`, `interact`, `markPoi`, `fire`, `reload`, `setWeapon`, `useGadget`, `setGadget`, `administer` commands; Tab active player; I inventory, Esc menu (to app) | hud toasts |
 | worldConnector | `state.world.loaded`, `chunkState`, `worldSeed`, `state.combat` | `generateChunk` + `applyChunkState`, `collision.solidsForSpec`, renderer add/remove, `syncCombat(combatView)` | renderer (actors) |
-| hudConnector | snapshot state | view-model (+ view, grounded, vaulting, weather, `combat`, `base`), toast text | hud, panels, renderer |
+| hudConnector | snapshot state | view-model (+ view, grounded, vaulting, weather, `combat`, `base`, `zones`), toast text | hud, panels, renderer |
+| mapConnector | snapshot state, viewport mouse, Map keys (via input `mapKey`) | `mapPlace`, `mapCancel`, `markPoi` at the cursor; `vm.map` (camera, ghost from `build.check`, hover, palette) | hud (palette), renderer (mapLayer, camera) |
 | app | everything above | boot (`?load=1` continues the save), frame loop, pointer lock on viewport click in Field (not while a panel is open), panel actions -> `invMove` / `craft` / save / load, `ANTIDOTE.app` debug handle | all |
 
 ## L4 - M0 as-built
@@ -611,104 +612,167 @@ replay deterministic. **43/43 tests pass** (T01-T43).
 - Esc-menu Load reloads the page; pause only applies when `canPause` (solo / couch).
 - Old `index.php` root files are not retired yet.
 
-## L4 - M4 planned (Zones & the Map)
+## L4 - M4 as-built
 
-Goal: strategic layer on the seeded world. Zones track **infestation** and **heat**; the leader
-places a **Beacon** from the live **Map** view; clearing hosts/nests and holding the beacon
-moves a zone Infested → Contested → Restored. POI buildings become enterable loot rooms.
-Full night-raid tower defense stays **M5** — M4 uses a simplified **hold-until-dawn** contest
-when a beacon is planted (swarm pressure + heat, not walls/turrets).
+Goal: a strategic layer on the seeded world. Zones track **infestation** and **heat**; the leader places
+a **Beacon** from the live **Map** view; curing hosts / nests and holding the beacon moves a zone
+Infested -> Contested -> Restored (-> Thriving). POI buildings can be searched once for loot. Full
+night-raid tower defense stays **M5**: M4 uses a simplified **hold-until-dawn** contest (swarm waves +
+heat, no walls or turrets).
 
-### Zone model
+Built as planned with these deviations:
+- Building position / hp live in `state.world.buildings` (one registry for all kinds); the zone keeps the
+  contest record in `zone.beacon` (`id`, timers, wave / dawn counters), not a copy of the building.
+- No `poiIds` / `nestCount` / `hostCulled` in the zone record: POIs and nests are derived from the chunk
+  specs; the zone counts `hostsRestored`, `nestsCleared`, `swarmKilled` instead.
+- An **unattended** beacon (no living player within 60 m) does not get a swarm spawned at it (the swarm
+  only simulates near players): the wave's damage is applied directly (`unattendedDmgPerUnit` x size).
+- Map-ping scouting needs a revealed neighbour (Chebyshev 1); P on the Map pings at the cursor.
+- A restored beacon is locked (`mapCancel` -> `locked`); withdrawing a contested beacon reverts the zone.
+- Stockpile "dump" = **F** at a stockpile (raw resources from the backpack into `base.stockpile`).
+- `world.gen.version` stays 1 (no `generateChunk` draw change); `meta.saveVersion` stays 1 (the migration
+  adds the zone grid and building registry to M3 saves).
+- The home zone has no beacon; it turns `thriving` while the HQ has >= 5 survivors (`reason: survivors`).
+
+### Engine state additions (plain JSON)
 
 ```
-state.zones = {
-  byKey: {
-    "zx,zz": {
-      zx, zz, tier,                    // from ZONE stream / chunk.zone
-      state: infested|contested|restored|thriving,
-      infestation: 0-100,              // lowered by curing hosts, clearing nests, time with beacon
-      heat: 0-100,                     // from combat.noise heat + beacon contest
-      beacon: null | { x, z, hp, maxHp, plantedTick, heldNights },
-      poiIds: [id],                    // POIs in this zone
-      nestCount, hostCulled,
-      revealed: bool                   // scouted / player entered
-    }
-  },
-  homeKey: "0,0"                       // HQ zone starts restored/thriving-lite
-}
+state.zones = { homeKey: "0,0", byKey: { "zx,zz": zone } }
+zone = { key, zx, zz, tier, state: infested|contested|restored|thriving,
+         infestation: 0-100 (3 decimals), heat: 0-100 (= round(combat.heatByZone[key]), synced 1/s),
+         revealed, beacon: null | contest, hostsRestored, nestsCleared, swarmKilled, changedTick }
+contest = { id (building id), plantedTick, nextWaveTick, waves, dawns, lastHitTick, restoredTick }
+state.world.buildings = [ { id: "bd_N", kind: beacon|stockpile|outpost_marker, x, z, y, zone, by, tick,
+                            hp?, maxHp? (beacon only) } ]
+state.world.chunkState[key].poiLooted = [poiId]       // created on first search
+swarm unit += { waveHostId: buildingId } for beacon waves (target = the beacon id)
 ```
 
-Zone size = `balance.world.gen.zoneSizeChunks` (3) × chunkSize. Key = floor(cx/Z), floor(cz/Z).
+Zone = `world.gen.zoneSizeChunks` (3) x `chunkSize` (48) = 144 m; key `floor(x/144),floor(z/144)`,
+identical to `combat.noise.zoneKey`. The Haven sits on the corner of four zones; zone `0,0` is home
+(tier 0, infestation 0, restored, revealed). Other zones: tier = first ZONE-stream draw (same as
+`generateChunk`), infestation = `40 + 10 x tier + roll x 15` with the second ZONE draw. Zones are
+created lazily: home at start, then any zone a player enters, a chunk loads in, a ping targets or an
+event happens in.
 
-Home zone (contains Haven): starts `restored`, infestation 0, revealed. Others start `infested`
-with infestation from tier + seeded roll (deterministic).
+### Modules (`src/engine/world/`, manifest order after `base/base.js`, before `core/host.js`)
 
-### Capture loop (M4)
+| File | API | Notes |
+|------|-----|-------|
+| zones.js | `A.world.zones`: `keyOf`, `parseKey`, `keyAt`, `coordsAt`, `zoneOfChunk`, `bounds`, `seedZone`, `createState`, `migrate`, `get`, `ensure`, `ensureAt`, `zoneAt`, `setState`, `reveal`, `scoutMark`, `adjustInfestation`, `step` | zone grid, reveal, infestation from events, 1 s drift, home thriving |
+| beacon.js | `A.world.beacon`: `isLive`, `plant`, `damage`, `destroy`, `attended`, `onDawn`, `step` | contest waves, beacon hp, destroy -> revert, dawn -> restored / thriving |
+| build.js | `A.world.build`: `KINDS`, `def`, `byId`, `costOf`, `available`, `shortfall`, `check`, `place`, `cancel`, `nearestOfKind`, `deposit` | pure validity check shared by the engine and the Map ghost; payment; registry |
+| poi.js | `A.world.poi`: `isLooted`, `markLooted`, `rollInterior`, `nearest`, `interact` | loot-once search, INTERIOR chunk stream |
 
-1. **Scout** — enter zone or Map-ping reveals it.
-2. **Reduce infestation** — restore hosts, cure nests, kill swarm in zone (weights in balance).
-3. **Anchor** — leader in Map mode places `beacon` blueprint (costs stockpile scrap/wood); only in
-   revealed non-home zones without a live beacon; snap to 1 m grid; validity = not in water/solid.
-4. **Contest** — zone → `contested`; periodic skitter waves toward beacon; beacon has HP; noise/heat rise.
-5. **Hold** — survive until next **dawn** with beacon HP > 0 and infestation below threshold → `restored`.
-   Optional: second dawn or survivor count → `thriving` (light rule: survivors >= 5 in HQ counts for home only in M4).
+Other engine changes: `swarm.spawnBeaconWave` + beacon targets in think/act (units re-target the beacon
+after losing a player; reach = attack range + beacon radius; damage via `beacon.damage`);
+`chunks.applyChunkState` marks searched POIs (`looted`); `createWorldState` adds `buildings: []`;
+`host.createInitialState` builds `state.zones`; `fromState` runs `zones.migrate`.
 
-If beacon HP hits 0: remove beacon, zone back to `infested` (infestation floor 40).
+### Tick order
 
-### Map building placement
+`host.tick`: commands -> movement -> weather -> `combat.core.step` -> `base.core.step` ->
+**`world.zones.step(state, dt, events so far)`** -> streaming. `zones.step`: reveal each player's zone ->
+`onEvents` (`host_restored` at the host, `nest_cured` at the nest, `swarm_killed` at `e.x/e.z`; home zone
+exempt) -> `beacon.step` (`dawn` event -> `onDawn`; contested zones: building gone / hp 0 -> destroy,
+`tick >= nextWaveTick` -> wave) -> once per second `stepSecond` (zones for loaded chunks, heat sync,
+drift, home thriving).
 
-Leader-only commands (enforce `leaderOnly: true`):
+### Capture loop (balance `zones`, `beacon`)
 
-- `mapPlace` { kind: 'beacon'|'stockpile'|'outpost_marker', x, z }
-- `mapCancel` { id } optional
+1. **Scout**: entering a zone reveals it (`zone_revealed`); `markPoi` at an unrevealed zone next to a
+   revealed one reveals it too.
+2. **Reduce infestation**: host restored -12, nest cured -8, swarm killed -1 (`zone_infestation`).
+   Drift per second: contested -0.02, restored/thriving -0.05, infested +0.02 while heat >= 50.
+3. **Anchor**: the leader in Map mode sends `mapPlace {kind: 'beacon'}`; zone -> `contested`
+   (`contest_start`), +20 heat, first wave after 6 s.
+4. **Contest**: every 40 s a wave of `3 + 3 at night + floor(heat / 34)`; +5 heat per wave. Attended:
+   units spawn on an 18-24 m ring (guard first at night) and attack the beacon (`beacon_wave`,
+   `beacon_hit`, `beacon_low` below 30 %). Unattended: 6 damage per unit. Beacon 300 hp.
+5. **Hold**: at a **dawn** at least 60 s after planting, with the beacon alive: infestation <= 50 ->
+   `restored` (`zone_restored`), else `contest_hold` (try again next dawn). A later dawn (>= 60 s after
+   restoring) with infestation <= 10 -> `thriving`.
+6. Beacon hp 0 (or withdrawn while contested) -> building removed, zone `infested`, infestation
+   raised to at least 40 (`beacon_destroyed`, `zone_changed reason beacon_destroyed / beacon_withdrawn`).
 
-Non-leaders keep Map pan/zoom/POI marks (existing). Buildings that claim land in M4: **beacon**
-(functional), **stockpile** (deposits into base.stockpile when player dumps — light), **outpost_marker**
-(visual claim only until M5).
+### Map building placement (balance `buildings`)
 
-Preview ghost in Map view (cyan valid / red invalid).
+| Kind | Cost | Radius | Role |
+|------|------|--------|------|
+| beacon | 3 scrap + 2 wood | 0.8 | functional: starts the contest (hp 300) |
+| stockpile | 2 wood | 1.2 | light: F within 3 m deposits backpack resources into `base.stockpile` |
+| outpost_marker | 1 scrap | 0.5 | visual claim only (M5 grows outposts) |
 
-### POI buildings
+`build.check(state, kind, x, z)` snaps to the 1 m grid and returns the first failing reason:
+`bad_kind`, `out_of_bounds`, `not_revealed`, `in_haven` (beacon / marker within Haven radius + 4 m),
+`home_zone`, `zone_has_beacon`, `zone_restored` (beacon only), `too_many` (32), `blocked` (trees, rocks,
+nests, POIs, HQ modules, other buildings), `cant_afford` (+ `short`). Cost is paid from the HQ stockpile
+first, then the stash. There is no water in the terrain yet, so no water check.
 
-Chunk POIs already exist. M4: `interact` on POI within range opens interior loot (1–3 rolls from
-rare/common tables into backpack) once; mark `chunkState.poiLooted: [id]`. Simple interior = view
-toast + props; no full room kits yet.
+### Commands and events
 
-### Heat / infestation tick
+- `mapPlace {kind, x, z}` **leaderOnly**, Map mode (`wrong_mode`) -> `building_placed`; beacon also
+  `zone_changed` + `contest_start`. Rejections are the `check` reasons.
+- `mapCancel {id}` **leaderOnly**, Map mode -> `building_removed`; `no_building`, `locked`.
+- `markPoi` (unchanged, not leaderOnly) also scouts. `interact` order: loot crate / nest (M0) -> POI
+  search (`poi_looted {chunk, id, kind, items, lost}`, `already_looted`) -> stockpile deposit
+  (`stockpile_deposit`, `nothing_to_deposit`).
+- New events: `zone_revealed, zone_changed, zone_infestation, zone_restored, contest_start, contest_hold,
+  beacon_wave, beacon_hit, beacon_low, beacon_destroyed, building_placed, building_removed, poi_looted,
+  stockpile_deposit`.
 
-- Reuse `combat.noise` heatByZone; sync into `zones.byKey[k].heat` each second.
-- Infestation decays when beacon present and waves fail; rises slowly if heat high and no beacon.
-- Curing a host in zone: infestation -= N; clearing nest: -= M.
+### POI search (balance `poi`)
 
-### Modules
+Within 2 m of a POI box (shack / watchtower / depot), F rolls `rolls[kind]` items (shack 1-2,
+watchtower 1-3, depot 2-3) from the rare table with `rareChance[kind]` else the common table, on the
+chunk's INTERIOR stream (pure: same seed + POI = same items). Scavenger perk adds 1 to the first item.
+Items go into the backpack (overflow reported as `lost`); the POI id is added to
+`chunkState.poiLooted`, which survives unloading and saves. The renderer shows a searched POI with an
+open (dark) door. No interior rooms yet.
 
-| File | Role |
-|------|------|
-| `src/engine/world/zones.js` | zoneKey, ensureZone, reveal, adjustInfestation, stepZones |
-| `src/engine/world/beacon.js` | place/damage/destroy, contest waves schedule |
-| `src/engine/world/build.js` | mapPlace validation, building registry in state.world.buildings |
-| `src/engine/world/poi.js` | loot-once interact |
-| Wire `step` from host.tick after combat / before or after base |
+### Connector / view
 
-### View
+- `connector/mapConnector.js` (new): view-side Map state (tool, cursor, RMB-drag pan, wheel zoom 60-450 m,
+  H recentre) and `vm.map {leader, tool, camera, ghost, hover, palette}`; the ghost uses `build.check` on
+  the snapshot (the engine re-checks on apply). Keys in Map mode: 1-3 tool (non-leader: toast, no tool),
+  0 / Esc clear, LMB place (`mapPlace`), X / Delete remove the hovered building (`mapCancel`), P ping at
+  the cursor (`markPoi`). `input.js` asks `mapKey(code)` first; `app.js` builds `vm.map` each frame and
+  LMB only fires in Field.
+- `hudConnector`: `vm.zones {list, current, buildings, prompt, restoreAt, thrivingAt, counts}`, zone names
+  (home = Haven), refusal texts for the new reasons, M4 toasts.
+- `view/render/mapLayer.js` (new): zone tiles (tint by state, dark when unscouted, borders, name / tier /
+  infestation labels sized to the zoom) in Map view; beacon (pole, legs, spinning lamp, light beam in
+  Field, hp ring), stockpile crates, marker flag (x3 and labelled in Map); placement ghost (cyan / red).
+  `cameraRig.update(p, dt, mapCam)` places the Map camera from `vm.map.camera`; `renderer.screenToWorld`
+  (ray to the terrain) feeds the cursor. The canvas fallback draws zone tints / labels, buildings, the
+  ghost and has its own `screenToWorld`.
+- `hud.js`: zone card (name, tier, state tag, infestation bar with the restore mark, beacon hp / next wave /
+  hold-until-dawn hint), Map build palette (costs, affordability, ghost status and reason, hover info,
+  "leader only" for others), POI / stockpile prompt.
 
-- Map mode: zone tint overlay (infested cold / contested amber / restored warm), infestation % label,
-  beacon mesh, placement ghost + click-to-place (leader), building palette (keys or HUD buttons).
-- Field: beacon visible; compass can prefer contested beacon under attack.
-- HUD: current zone state + infestation/heat; "Place Beacon" when Map+leader.
+### Tests (`tests/engine/m4.test.js`)
 
-### Tests (T44+)
+T44 zone keys = noise zone keys, home restored / revealed, seeded infestation and tier match the chunk,
+gen version 1 - T45 reveal on enter, Map-ping scouting needs a revealed neighbour, nest cure / host restore /
+swarm kill lower infestation (clamped), home unaffected - T46 `mapPlace` / `mapCancel` leaderOnly at submit
+and at apply (after a leadership pass), `wrong_mode`, every validity reason, snapping and payment,
+stockpile / marker, `cant_afford` shortfall, withdraw reverts - T47 attended waves spawn on the ring and hit
+the beacon, unattended damage, bigger night waves, destroy -> infested >= 40, min hold, `contest_hold`,
+restored, locked, decay, thriving, home thriving with 5 survivors - T48 POI out of reach, loot once, pure
+contents, `already_looted`, persists through unload and save, stockpile deposit - T49 getState/fromState
+identical with zones + buildings and the hash continues; M3-shaped saves migrate; heat sync and hot rise;
+scripted Map replay deterministic and JSON-clean - T50 wave units keep / re-take the beacon as target and
+stop after it is destroyed. **50/50 tests pass** (T01-T50).
 
-- T44 zone grid keys; home restored; other zone infested with deterministic infestation
-- T45 reveal on enter; infestation drops on nest clear / host restore
-- T46 mapPlace beacon: leader ok, non-leader rejected; invalid overlap rejected
-- T47 contested waves damage beacon; destroy reverts zone; hold-to-dawn restores
-- T48 POI loot once; persists in chunkState / save round-trip
-- T49 buildings in getState/fromState; Map placement replay deterministic
-- Keep T01–T43 green
+### Known M4 gaps
 
-### Out of M4
-
-Walls/turrets/traps, Watchtower forecast, multi-HQ network growth beyond marker, hive boss fight,
-full interior room kits, pause-and-order RTS.
+- No night-raid TD: no walls, turrets or traps; the contest is waves + beacon hp only (M5).
+- Unattended contests are abstract damage; no simulated swarm far from players.
+- Stockpile and outpost marker are light: no storage cap, no outpost growth, no survivor work at them.
+- No interior room kits: a POI search is a prompt + toast + loot; the door just turns dark.
+- Zone heat only comes from noise / beacon events; no weather or time-of-day effect. Thriving gives no
+  bonus yet.
+- Map is a perspective top-down camera over the streamed chunks only (no fog-of-war texture, no minimap);
+  zones beyond the loaded area show as tiles only once created.
+- Haven restock is still free; resources for beacons come from the stash / stockpile.
+- Old `index.php` root files are not retired yet.

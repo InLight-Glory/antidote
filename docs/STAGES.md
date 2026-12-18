@@ -10,7 +10,7 @@ Each stage ends playable and with `node tests/run.js` ALL PASS.
 | S1 | M1 | FP walking sim: first-person controller + third-person toggle (V), CameraRig; collisions, vault, fog, rain; procedural low-poly trees/rocks/buildings; tests T18-T24 | **BUILT** |
 | S2 | M2 | The Restore loop: hosts + senses AI, tranq/reload/aim, hold-E cure, swarm waves, baton, gadgets, stabilize, HUD + compass; tests T25-T34 | **BUILT** |
 | S3 | M3 | Outpost & escort: HQ, appeal, perks, stash + grid inventory, crafting, saves; tests T35-T43 | **BUILT** |
-| S4 | M4 | Zones & the Map: zone grid, infestation/heat, beacon capture, live top-down Map with building placement, POI buildings | PLANNED |
+| S4 | M4 | Zones & the Map: zone grid, infestation/heat, beacon capture, live top-down Map with building placement, POI buildings; tests T44-T50 | **BUILT** |
 | S5 | M5 | Base build + tower defense: isometric Defense view, walls/turrets/traps, raid pathing, forecast, economy | PLANNED |
 | S6 | M6 | Survivors RTS: roles, Map-view orders, tactical pause rules, squad wheel, morale, alerts | PLANNED |
 | S7 | M7 | RPG layer: creation, XP, 4 skill trees, gear, quests | PLANNED |

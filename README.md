@@ -1,6 +1,6 @@
 # antidote
 
-**Project: antidote2.** Status: FPR overhaul, stage S3 / milestone M3 **BUILT** (S0-S2 / M0-M2 before it).
+**Project: antidote2.** Status: FPR overhaul, stage S4 / milestone M4 **BUILT** (S0-S3 / M0-M3 before it).
 ANTIDOTE is being rebuilt in this folder as a First-Person Restorer (FPR). The
 current playable entry (`index.html`) is the first-person restore loop on the new
 pure, deterministic, multiplayer-ready engine. The previous antidote2 FPS
@@ -68,13 +68,41 @@ Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.m
 - 9 more tests (T35-T43) for the HQ, escort/appeal, inventory, crafting, save round trip and M2 migration,
   perks and determinism.
 
+## FPR M4 - what is built (Zones & the Map)
+
+- The world is split into **zones** of 3x3 chunks (144 m). Each zone has a seeded tier and **infestation**
+  (0-100 %) and a state: **infested**, **contested**, **restored** or **thriving**. The Haven zone starts
+  restored (it turns thriving once 5 survivors live at the HQ). Walking into a zone scouts it; on the Map,
+  pointing at an unscouted zone next to a scouted one and pressing P scouts it too.
+- Restoring hosts (-12), curing nests (-8) and killing swarm (-1) lower the infestation of the zone they
+  happen in. **Heat** comes from noise; a hot zone with no beacon slowly gets worse.
+- **Map view** (M) is a live top-down map: zones are tinted (purple infested, amber contested, gold
+  restored, green thriving) and labelled with name, tier and infestation; unscouted zones are dark. Drag
+  with the right mouse button to pan, wheel to zoom, H to recentre.
+- The **leader** places buildings from the Map: **1** Beacon (3 scrap + 2 wood), **2** Stockpile (2 wood),
+  **3** Outpost marker (1 scrap). A ghost shows where it goes (cyan valid, red invalid with the reason);
+  click to place, X removes the building under the cursor. Other players see the Map but are refused.
+  Cost comes from the HQ stockpile first, then the stash.
+- **Beacon contest**: a beacon makes its zone **contested**. Swarm waves come for it every 40 s (bigger at
+  night and in hot zones); with a player within 60 m they attack the beacon (300 HP), otherwise the beacon
+  just takes the damage. Lose the beacon and the zone goes back to infested (at least 40 %). Hold it until
+  **dawn** with infestation at or below 50 % and the zone is **restored**; a later dawn at or below 10 %
+  makes it **thriving**. The HUD card shows the current zone, its infestation bar, beacon HP and next wave.
+- **POI buildings** (shack, watchtower, depot): stand at one and press F to search it once; 1-3 items go
+  into the backpack. Searched POIs stay searched (also after a save). At a Stockpile, F deposits the
+  backpack's raw resources into the HQ stockpile.
+- Saves keep zones, buildings and searched POIs (M3 saves load and gain the zone grid).
+- 7 more tests (T44-T50) for zone keys and seeding, reveal/infestation, leader-only placement, the beacon
+  contest (waves, destroy, hold to dawn, thriving), POI loot-once and persistence, save/load and a
+  deterministic Map replay.
+
 ## Run tests (Node 18+, no npm install)
 
 ```bash
 node tools/sync-data.js            # regenerate data/*.json.js mirrors + data/_hash.json.js
 node tools/sync-data.js --check    # fails if mirrors are stale
 node tools/make-golden-rng.js      # only when intentionally changing the RNG
-node tests/run.js                  # T01-T43, must be ALL PASS
+node tests/run.js                  # T01-T50, must be ALL PASS
 node tests/run.js T12              # run tests whose name contains "T12"
 ```
 
@@ -110,9 +138,10 @@ Click the 3D view in Field to capture the mouse (pointer lock); Esc releases it 
 | E (hold) | administer the antidote to a subdued host in reach |
 | Tab | control the next local player |
 | L | pass leadership |
-| M | Map view (everyone) |
+| M | Map view (everyone): RMB drag pan, wheel zoom, H recentre, P scouts the zone under the cursor |
+| 1 / 2 / 3 (Map, leader) | pick Beacon / Stockpile / Outpost marker; click to place; 0 or Esc clears; X removes the building under the cursor |
 | B | Defense view (leader only; others are refused) |
-| F | interact: take loot into the backpack / cure nest (M0 placeholder) |
+| F | interact: take loot into the backpack / cure nest (M0 placeholder) / search a POI building / deposit at a Stockpile |
 | I | inventory: backpack, stash (at the Stash), crafting (at the Workshop) |
 | Esc | menu: resume / save / load / quit (closes the inventory first) |
 | P | mark a point of interest |
