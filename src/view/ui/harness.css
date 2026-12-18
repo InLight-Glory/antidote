@@ -180,6 +180,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .hud-tip-meta { margin-top: 6px; font-size: 11px; opacity: 0.7; }
 .hud-hiveprompt { position: absolute; left: 50%; bottom: 160px; transform: translateX(-50%); pointer-events: none; background: rgba(12,18,15,0.85); border: 1px solid #c44536; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
 .hud-hiveprompt.dim { border-color: #3a5a46; opacity: 0.85; }
+.hud-panes { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.hud-pane { position: absolute; box-sizing: border-box; border: 2px solid rgba(255,255,255,0.35); }
+.hud-pane.active { border-width: 3px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); }
+.hud-pane.dim { opacity: 0.45; }
+.hud-pane-label { position: absolute; left: 8px; top: 6px; font-size: 12px; background: rgba(0,0,0,0.55); padding: 2px 6px; border-radius: 4px; }
+.hud-player.suspended { opacity: 0.55; }
+.menu-section { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.12); }
+.menu-layouts { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.menu-layouts button { padding: 4px 8px; font-size: 11px; }
+.menu-layouts button.on { outline: 1px solid #6fe3a0; }
 .title-card label.check { display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
 .title-card label.check input { width: auto; }
 .menu-note { font-size: 12px; opacity: 0.75; }

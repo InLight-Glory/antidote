@@ -351,23 +351,60 @@
 
       var mapCam = vm.map ? vm.map.camera : null;
       var defCam = vm.defense ? vm.defense.camera : null;
-      var kind = ap ? rig.update(ap, dt, mapCam, defCam) : '';
-      var far = 1200;
-      var camH = mapCam ? mapCam.height : (defCam ? defCam.height : 150);
-      if (kind === 'map') { scene.fog.near = camH + 250; scene.fog.far = camH + 500; }
-      else if (kind === 'defense') { scene.fog.near = camH + 40; scene.fog.far = camH + 180; }
-      else if (kind) { scene.fog.near = w.fogNear; scene.fog.far = w.fogFar; far = w.fogFar; }
-      // Chunks fully inside the fog are skipped (Field only; Map/Defense see everything loaded).
-      var half = A.dataApi.bal('world.chunkSize') * 0.71;
-      for (var key in chunks) {
-        var c = chunks[key].userData.center;
-        var dx = c.x - camera.position.x, dz = c.z - camera.position.z;
-        chunks[key].visible = Math.sqrt(dx * dx + dz * dz) - half < far;
+      var couch = vm.couch;
+      var multi = couch && !couch.fullscreen && couch.panes && couch.panes.length > 1 &&
+        couch.layout && couch.layout !== 'FULL';
+
+      function paintFor(player, useMap, useDef) {
+        var kind = player ? rig.update(player, dt, useMap ? mapCam : null, useDef ? defCam : null) : '';
+        var far = 1200;
+        var camH = useMap && mapCam ? mapCam.height : (useDef && defCam ? defCam.height : 150);
+        if (kind === 'map') { scene.fog.near = camH + 250; scene.fog.far = camH + 500; }
+        else if (kind === 'defense') { scene.fog.near = camH + 40; scene.fog.far = camH + 180; }
+        else if (kind) { scene.fog.near = w.fogNear; scene.fog.far = w.fogFar; far = w.fogFar; }
+        var half = A.dataApi.bal('world.chunkSize') * 0.71;
+        for (var key in chunks) {
+          var c = chunks[key].userData.center;
+          var dx = c.x - camera.position.x, dz = c.z - camera.position.z;
+          chunks[key].visible = Math.sqrt(dx * dx + dz * dz) - half < far;
+        }
+        rain.update(dt, camera.position, w.intensity, kind === 'first' || kind === 'third');
+        actors.update(dt, { player: player, cameraKind: kind });
+        mapLayer.update(vm, kind, camH, t / 1000);
+        return kind;
       }
-      rain.update(dt, camera.position, w.intensity, kind === 'first' || kind === 'third');
-      actors.update(dt, { player: ap, cameraKind: kind });
-      mapLayer.update(vm, kind, camH, t / 1000);
-      renderer.render(scene, camera);
+
+      var kind = '';
+      var W = renderer.domElement.width;
+      var H = renderer.domElement.height;
+      if (multi) {
+        renderer.setScissorTest(true);
+        var lastKind = '';
+        for (var pi = 0; pi < couch.panes.length; pi++) {
+          var pane = couch.panes[pi];
+          if (!pane.rect || !pane.playerId) continue;
+          if (pane.suspended) continue;
+          var pp = P.byId(state, pane.playerId);
+          if (!pp) continue;
+          var rx = Math.floor(pane.rect.x * W), ry = Math.floor(pane.rect.y * H);
+          var rw = Math.ceil(pane.rect.w * W), rh = Math.ceil(pane.rect.h * H);
+          // CSS y is top-down; WebGL scissor y is bottom-up.
+          var sy = H - ry - rh;
+          renderer.setViewport(rx, sy, rw, rh);
+          renderer.setScissor(rx, sy, rw, rh);
+          camera.aspect = rw / Math.max(1, rh);
+          camera.updateProjectionMatrix();
+          var isActive = pane.active;
+          lastKind = paintFor(pp, isActive && pp.mode === 'map', isActive && pp.mode === 'defense');
+          renderer.render(scene, camera);
+        }
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, W, H);
+        kind = lastKind;
+      } else {
+        kind = paintFor(ap, !!mapCam && ap && ap.mode === 'map', !!defCam && ap && ap.mode === 'defense');
+        renderer.render(scene, camera);
+      }
       return { camera: kind };
     }
 

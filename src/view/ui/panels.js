@@ -70,13 +70,28 @@
     }
 
     function renderMenu(m) {
-      return '<div class="panel-head"><b>MENU</b> <span class="dim">Esc closes</span></div>' +
+      var couch = m.couch;
+      var html = '<div class="panel-head"><b>MENU</b> <span class="dim">Esc closes</span></div>' +
         '<div class="menu-note">' + (m.paused ? 'Paused (everyone is safe in the Haven).' : 'The world keeps running (pause needs solo/couch with everyone in the Haven).') + '</div>' +
         '<button data-act="resume">Resume</button>' +
         '<button data-act="save">Save game</button>' +
         '<button data-act="load"' + (m.save ? '' : ' disabled') + '>Load save' + (m.save ? ' <span class="dim">(' + esc(m.save) + ')</span>' : '') + '</button>' +
-        '<button data-act="quit">Quit to title</button>' +
-        '<div class="menu-status">' + esc(menuStatus) + '</div>';
+        '<button data-act="quit">Quit to title</button>';
+      if (couch && m.leader) {
+        html += '<div class="menu-section"><div class="h">Couch layout (leader)</div>';
+        html += '<div class="menu-layouts">';
+        (couch.layouts || []).forEach(function (L) {
+          html += '<button data-layout="' + L + '"' + (couch.layout === L ? ' class="on"' : '') + '>' + L + '</button>';
+        });
+        html += '</div>';
+        html += '<label class="check"><input type="checkbox" data-act="leaderFocus"' + (couch.leaderFocus ? ' checked' : '') + '> Leader Focus</label>';
+        html += '<button data-act="fullscreenDef"' + (couch.canFullscreen || couch.fullscreen ? '' : ' disabled') + '>' +
+          (couch.fullscreen ? 'Exit fullscreen Defense' : 'Fullscreen Defense') + '</button>';
+        html += '<div class="dim small">Pads: press A to claim a free seat (P2+). Tab cycles KB seat.</div>';
+        html += '</div>';
+      }
+      html += '<div class="menu-status">' + esc(menuStatus) + '</div>';
+      return html;
     }
 
     function renderChar(r) {
@@ -130,7 +145,12 @@
       }
       menu.style.display = open.menu ? '' : 'none';
       if (open.menu) {
-        var mh = renderMenu(menuVm || {});
+        var mv = menuVm || {};
+        if (vm && vm.couch) {
+          mv.couch = vm.couch;
+          mv.leader = !!(vm.active && vm.players.some(function (p) { return p.id === vm.active.id && p.leader; }));
+        }
+        var mh = renderMenu(mv);
         if (mh !== lastMenu) { menu.innerHTML = mh; lastMenu = mh; }
       }
       char.style.display = open.char ? '' : 'none';
@@ -165,7 +185,16 @@
       lastInv = '';
     });
 
+    menu.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t && t.getAttribute('data-act') === 'leaderFocus' && actions.setLeaderFocus) {
+        actions.setLeaderFocus(!!t.checked);
+      }
+    });
+
     menu.addEventListener('click', function (e) {
+      var lay = e.target.closest('button[data-layout]');
+      if (lay && actions.setLayout) { actions.setLayout(lay.getAttribute('data-layout')); return; }
       var btn = e.target.closest('button[data-act]');
       if (!btn || btn.disabled) return;
       var act = btn.getAttribute('data-act');
@@ -173,6 +202,7 @@
       else if (act === 'save') { var r = actions.save(); menuStatus = r.ok ? 'Saved (' + Math.round(r.bytes / 1024) + ' KB) to antidote2.m3.save' : 'Save failed: ' + r.reason; lastMenu = ''; }
       else if (act === 'load') actions.load();
       else if (act === 'quit') actions.quit();
+      else if (act === 'fullscreenDef' && actions.toggleFullscreenDefense) actions.toggleFullscreenDefense();
     });
 
     char.addEventListener('click', function (e) {

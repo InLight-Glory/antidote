@@ -64,11 +64,39 @@
       return t.sendCommand({ playerId: playerId, seq: seqs[playerId], type: type, payload: payload });
     }
 
+    function joinLocal(name, joinOpts) {
+      var max = A.dataApi.bal('session.maxPlayers');
+      if (local.length + remotes.length >= max) return { ok: false, reason: 'full' };
+      var jo = joinOpts || {};
+      var r = transport.join(name || ('P' + (local.length + 1)), { origin: jo.origin || origin });
+      if (!r.ok) return r;
+      local.push(r.playerId);
+      transportOf[r.playerId] = transport;
+      seqs[r.playerId] = 0;
+      return { ok: true, playerId: r.playerId };
+    }
+
+    function leaveLocal(playerId) {
+      var ix = local.indexOf(playerId);
+      if (ix < 0) return { ok: false, reason: 'not_local' };
+      if (local.length <= 1) return { ok: false, reason: 'last_local' };
+      var t = transportOf[playerId];
+      if (t && t.leave) t.leave(playerId);
+      else host.removePlayer(playerId);
+      local.splice(ix, 1);
+      delete transportOf[playerId];
+      delete seqs[playerId];
+      if (activeIndex >= local.length) activeIndex = 0;
+      return { ok: true };
+    }
+
     return {
       transport: transport,
       localIds: local,
       remoteIds: remotes.map(function (x) { return x.playerId; }),
       send: send,
+      joinLocal: joinLocal,
+      leaveLocal: leaveLocal,
       update: function (dt) {
         var n = transport.update(dt);
         for (var k = 0; k < remotes.length; k++) remotes[k].transport.update(0);

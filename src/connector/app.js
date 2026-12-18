@@ -51,6 +51,20 @@
         var id = session.activeId();
         if (id) session.send(id, 'unequipGear', { slot: slot });
       },
+      setLayout: function (layout) {
+        var id = session.activeId();
+        if (id) session.send(id, 'setLayout', { layout: layout });
+      },
+      setLeaderFocus: function (on) {
+        var id = session.activeId();
+        if (id) session.send(id, 'setLeaderFocus', { on: on });
+      },
+      toggleFullscreenDefense: function () {
+        var snap = session.snapshot();
+        if (!snap || !snap.state.couch) return;
+        var id = session.activeId();
+        if (id) session.send(id, 'setFullscreenDefense', { on: !snap.state.couch.fullscreen });
+      },
       save: function () {
         var r = saver.save(session.saveState(), { savedAt: new Date().toISOString() });
         if (r.ok) hud.toast('Game saved', 'good');
@@ -110,6 +124,12 @@
       }
     });
 
+    var pads = A.connector.gamepad.create(session, {
+      notify: hud.toast,
+      onInventory: function () { openPanel('inv'); },
+      onMenu: function () { openPanel('menu'); }
+    });
+
     function activeMode() {
       var snap = session.snapshot();
       var p = snap && A.session.players.byId(snap.state, session.activeId());
@@ -141,6 +161,7 @@
       var dt = last === null ? 1 / 60 : Math.min(0.1, (t - last) / 1000);
       last = t;
       input.flush();
+      pads.poll();
       var pre = session.snapshot();
       // The Esc menu pauses only where pausing is allowed (solo/couch, everyone in the Haven).
       paused = panels.isOpen('menu') && !!pre && A.session.permissions.canPause(pre.state);
@@ -166,6 +187,7 @@
       renderer: renderer,
       world: world,
       input: input,
+      pads: pads,
       map: map,
       defense: defense,
       panels: panels,

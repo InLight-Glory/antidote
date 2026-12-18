@@ -17,7 +17,7 @@
     wrap.className = 'title';
     wrap.innerHTML =
       '<div class="title-card">' +
-      '<h1>ANTIDOTE</h1><div class="sub">First-Person Restorer &middot; M8 hive bosses &amp; Hardcore</div>' +
+      '<h1>ANTIDOTE</h1><div class="sub">First-Person Restorer &middot; M9 couch co-op</div>' +
       '<label>World seed <input id="t-seed" value="antidote" maxlength="64"></label>' +
       '<label>Origin <select id="t-origin">' + originOpts + '</select></label>' +
       '<div class="title-note" id="t-origin-desc"></div>' +

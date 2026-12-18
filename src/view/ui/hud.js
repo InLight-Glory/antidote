@@ -313,7 +313,8 @@
       '<b>F</b> interact: loot / search POI / stockpile &middot; <b>P</b> mark POI &middot; <b>I</b> inventory &middot; <b>K</b> character (skills / gear / quests) &middot; <b>Esc</b> menu<br>' +
       '<b>Map (M)</b>: leader <b>1-3</b> build &middot; <b>O</b> order mode (1-8 orders, select survivors, click ground) &middot; <b>Space</b> tactical pause (safe) &middot; <b>P</b> ping<br>' +
       '<b>Defense (B, leader near HQ)</b>: <b>1-7</b> wall / gate / dart / purge / flare tower / repel / mine &middot; <b>click</b> place &middot; <b>X</b> remove<br>' +
-      '<b>Hive (tier 2+)</b>: lower infestation, then <b>F</b> near the hive to challenge the Broodmother · <b>X</b> skips the tutorial tip';
+      '<b>Hive (tier 2+)</b>: lower infestation, then <b>F</b> near the hive to challenge the Broodmother · <b>X</b> skips the tutorial tip<br>' +
+      '<b>Couch</b>: Esc menu layouts · pads press <b>A</b> to join a free seat · Leader Focus / Fullscreen Defense when everyone is safe';
     var lastRoster = '';
     var lastStatus = '';
     var combat = createCombat(rootEl);
@@ -334,6 +335,8 @@
     var tipMeta = el('div', 'hud-tip-meta', tipBox);
     tipMeta.innerHTML = '<span class="dim">tutorial</span> · press <b>X</b> to skip';
     var hivePrompt = el('div', 'hud-hiveprompt', rootEl);
+    var paneChrome = el('div', 'hud-panes', rootEl);
+    var lastPanes = '';
 
     // view = { pointerLocked, canLock } from app.js (view-side state, not engine state).
     function update(vm, view) {
@@ -383,6 +386,19 @@
       var tip = vm.tutorial;
       show(tipBox, !!tip);
       if (tip) tipText.textContent = tip.text;
+      var couch = vm.couch;
+      var paneHtml = '';
+      if (couch && couch.panes && couch.layout !== 'FULL' && !couch.fullscreen) {
+        couch.panes.forEach(function (p) {
+          if (!p.rect) return;
+          var st = 'left:' + (p.rect.x * 100) + '%;top:' + (p.rect.y * 100) + '%;width:' + (p.rect.w * 100) + '%;height:' + (p.rect.h * 100) + '%;';
+          if (p.color) st += 'border-color:' + p.color + ';';
+          paneHtml += '<div class="hud-pane' + (p.active ? ' active' : '') + (p.suspended ? ' dim' : '') + '" style="' + st + '">' +
+            '<span class="hud-pane-label">' + (p.glyph || '') + ' ' + (p.name || 'empty') +
+            (p.suspended ? ' SUSPENDED' : '') + '</span></div>';
+        });
+      }
+      if (paneHtml !== lastPanes) { paneChrome.innerHTML = paneHtml; lastPanes = paneHtml; }
       var hp = field && !v.panelOpen ? vm.hivePrompt : null;
       show(hivePrompt, !!hp);
       if (hp) { hivePrompt.textContent = hp.text; hivePrompt.className = 'hud-hiveprompt ' + hp.kind; }
@@ -397,16 +413,19 @@
       var statusHtml = (a ? '<span class="tag mode-' + a.mode + '">' + MODE_LABEL[a.mode] + '</span>' +
         (vm.hardcore ? ' <span class="tag act">HARDCORE</span>' : '') +
         (vm.tacticalPause ? ' <span class="tag act">PAUSE</span>' : '') +
+        (couch && couch.fullscreen ? ' <span class="tag act">FS DEFENSE</span>' : '') +
+        (couch && couch.layout && couch.layout !== 'FULL' ? ' <span class="tag view">' + couch.layout + '</span>' : '') +
         (field ? ' <span class="tag view">' + (a.view === 'third' ? '3RD PERSON' : '1ST PERSON') + '</span>' : '') +
         (a.vaulting ? ' <span class="tag act">VAULT</span>' : (field && !a.grounded ? ' <span class="tag act">AIR</span>' : '')) : '') +
         (vm.weather.raining ? ' <span class="tag rain">RAIN</span>' : '');
       if (statusHtml !== lastStatus) { status.innerHTML = statusHtml; lastStatus = statusHtml; }
       var rosterHtml = vm.players.map(function (p) {
-        return '<div class="hud-player' + (p.active ? ' active' : '') + '">' +
+        return '<div class="hud-player' + (p.active ? ' active' : '') + (p.suspended ? ' suspended' : '') + '">' +
           '<span class="glyph" style="color:' + p.color + '">' + p.glyph + '</span> ' +
           '<span class="pname">' + p.name + '</span>' +
           (p.leader ? ' <span class="tag leader">LEADER</span>' : '') +
           (p.local ? '' : ' <span class="tag remote">LAN</span>') +
+          (p.suspended ? ' <span class="tag act">SUSPENDED</span>' : '') +
           ' <span class="tag mode-' + p.mode + '">' + MODE_LABEL[p.mode] + '</span>' +
           (p.invulnerable ? ' <span class="tag inv">INVULN</span>' : '') +
           '<span class="ppos">' + (p.safe ? 'safe' : 'out') + ' ' + p.x.toFixed(0) + ',' + p.z.toFixed(0) +

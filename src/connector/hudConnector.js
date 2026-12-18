@@ -353,7 +353,8 @@
       return {
         id: p.id, name: p.name, slot: p.slot, color: p.color, glyph: p.glyph,
         leader: P.isLeader(state, p.id), local: P.isLocal(state, p), active: p.id === activeId,
-        mode: p.mode, safe: p.safe, invulnerable: p.invulnerable, stance: p.stance, sprinting: p.sprinting,
+        mode: p.mode, safe: p.safe, invulnerable: p.invulnerable, suspended: !!p.suspended,
+        stance: p.stance, sprinting: p.sprinting,
         x: p.x, z: p.z, hp: p.hp, maxHp: p.maxHp,
         level: p.rpg ? p.rpg.level : 1
       };
@@ -395,7 +396,40 @@
       rpg: rpgVm(state, ap),
       boss: bossVm(state, ap),
       tutorial: tutorialVm(state),
-      hivePrompt: hivePromptVm(state, ap)
+      hivePrompt: hivePromptVm(state, ap),
+      couch: couchVm(state, session)
+    };
+  }
+
+  function couchVm(state, session) {
+    if (!state.couch || !A.session.couch) return null;
+    var c = state.couch;
+    var rects = A.session.couch.paneRects(c.layout, c.topShare);
+    var panes = [];
+    for (var i = 0; i < c.panes.length; i++) {
+      var pid = c.panes[i];
+      var pl = pid ? A.session.players.byId(state, pid) : null;
+      panes.push({
+        index: i,
+        playerId: pid,
+        name: pl ? pl.name : null,
+        color: pl ? pl.color : null,
+        glyph: pl ? pl.glyph : null,
+        mode: pl ? pl.mode : null,
+        suspended: !!(pl && pl.suspended),
+        active: !!(session && pid && session.activeId && session.activeId() === pid),
+        rect: rects[i] || null
+      });
+    }
+    var leader = A.session.players.leader(state);
+    return {
+      layout: c.layout,
+      layouts: A.dataApi.balance().couch.layouts.slice(),
+      leaderFocus: c.leaderFocus,
+      topShare: c.topShare,
+      fullscreen: c.fullscreen,
+      panes: panes,
+      canFullscreen: leader ? A.session.permissions.canFullscreenDefense(state, leader.id) : false
     };
   }
 
@@ -565,6 +599,14 @@
       case 'hive_cleared': return { text: 'Hive cleared in ' + zoneLabel(state, e.key), kind: 'good' };
       case 'player_dead': return mine ? { text: 'You fell. Hardcore - permanent death.', kind: 'warn' } : { text: nameOf(state, e.playerId) + ' has fallen (Hardcore)', kind: 'warn' };
       case 'tutorial_done': return e.skipped ? { text: 'Tutorial skipped', kind: 'info' } : { text: 'Tutorial complete', kind: 'good' };
+      case 'layout_changed': return { text: 'Layout ' + e.layout, kind: 'info' };
+      case 'fullscreen_defense': return e.on
+        ? { text: 'Fullscreen Defense - others suspended', kind: 'warn' }
+        : { text: 'Fullscreen Defense ended (' + (e.reason || 'exit') + ')', kind: 'info' };
+      case 'grace_started': return { text: 'Safe return grace', kind: 'good' };
+      case 'player_suspended': return e.on
+        ? { text: 'Suspended for fullscreen Defense', kind: 'warn' }
+        : null;
       default: return null;
     }
   }
