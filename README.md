@@ -1,6 +1,6 @@
 # antidote
 
-**Project: antidote2.** Status: FPR overhaul, stage S5 / milestone M5 **BUILT** (S0-S4 / M0-M4 before it).
+**Project: antidote2.** Status: FPR overhaul, stage S6 / milestone M6 **BUILT** (S0-S5 / M0-M5 before it).
 ANTIDOTE is being rebuilt in this folder as a First-Person Restorer (FPR). The
 current playable entry (`index.html`) is the first-person restore loop on the new
 pure, deterministic, multiplayer-ready engine. The previous antidote2 FPS
@@ -110,7 +110,18 @@ Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.m
   swarm attacks that side (or deals abstract damage if nobody is nearby). Walls and the **HQ core**
   (500 HP) take damage; a dawn report follows. Raid swarm may cross the Haven ring.
 - HUD shows HQ core HP, tonight's forecast / active raid, and the fortify palette.
-- 7 more tests (T51-T57). Full suite is T01-T57.
+- 7 more tests (T51-T57). Full suite was T01-T57 before M6.
+
+## FPR M6 - what is built (Survivors RTS)
+
+- Survivors have **roles** (guard, medic, builder, hauler, scout, farmer, radio) and **stances**.
+- From the **Map**, press **O** for order mode: select survivors, pick an order (1-8: move, hold,
+  patrol, follow, man post, gather, retreat, assist-cure), click the ground to issue it.
+- **Space** on the Map (everyone safe in the Haven) toggles **tactical pause** — the world clock
+  freezes but orders still apply. Space again resumes. Field Space stays jump.
+- **Morale** rises/falls with raids, breaches and deaths; very low morale can make a survivor leave.
+  Swarm can kill survivors outside the Haven (perk lost). An **alert rail** shows recent events.
+- 7 more tests (T58-T64). Full suite is T01-T64.
 
 ## Run tests (Node 18+, no npm install)
 
@@ -118,7 +129,7 @@ Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.m
 node tools/sync-data.js            # regenerate data/*.json.js mirrors + data/_hash.json.js
 node tools/sync-data.js --check    # fails if mirrors are stale
 node tools/make-golden-rng.js      # only when intentionally changing the RNG
-node tests/run.js                  # T01-T57, must be ALL PASS
+node tests/run.js                  # T01-T64, must be ALL PASS
 node tests/run.js T12              # run tests whose name contains "T12"
 ```
 
@@ -155,7 +166,9 @@ Click the 3D view in Field to capture the mouse (pointer lock); Esc releases it 
 | Tab | control the next local player |
 | L | pass leadership |
 | M | Map view (everyone): RMB drag pan, wheel zoom, H recentre, P scouts the zone under the cursor |
-| 1 / 2 / 3 (Map, leader) | pick Beacon / Stockpile / Outpost marker; click to place; 0 or Esc clears; X removes the building under the cursor |
+| O (Map) | toggle order mode (select survivors, 1-8 orders, click ground) |
+| Space (Map, safe) | tactical pause / resume |
+| 1 / 2 / 3 (Map build, leader) | pick Beacon / Stockpile / Outpost marker; click to place; 0 or Esc clears; X removes |
 | B | Defense view (leader near HQ / restored outpost only) |
 | 1-7 (Defense, leader) | Wall / Gate / Dart turret / Purge turret / Flare tower / Repel plate / Flare mine; click to place; X removes |
 | F | interact: take loot into the backpack / cure nest (M0 placeholder) / search a POI building / deposit at a Stockpile |

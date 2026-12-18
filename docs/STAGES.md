@@ -12,7 +12,7 @@ Each stage ends playable and with `node tests/run.js` ALL PASS.
 | S3 | M3 | Outpost & escort: HQ, appeal, perks, stash + grid inventory, crafting, saves; tests T35-T43 | **BUILT** |
 | S4 | M4 | Zones & the Map: zone grid, infestation/heat, beacon capture, live top-down Map with building placement, POI buildings; tests T44-T50 | **BUILT** |
 | S5 | M5 | Base build + tower defense: isometric Defense view, walls/turrets/traps, raid pathing, forecast, economy; tests T51-T57 | **BUILT** |
-| S6 | M6 | Survivors RTS: roles, Map-view orders, tactical pause rules, squad wheel, morale, alerts | PLANNED |
+| S6 | M6 | Survivors RTS: roles, Map-view orders, tactical pause rules, squad wheel, morale, alerts; tests T58-T64 | **BUILT** |
 | S7 | M7 | RPG layer: creation, XP, 4 skill trees, gear, quests | PLANNED |
 | S8 | M8 | Hive bosses, balance, polish, tutorial, Hardcore, release candidate | PLANNED |
 | S9 | M9 | Couch co-op: leader/permissions UI, gamepads, per-pane cameras/HUDs, layouts, Leader Focus, fullscreen Defense | PLANNED |

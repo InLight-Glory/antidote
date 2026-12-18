@@ -1,6 +1,6 @@
 # ANTIDOTE - Iceberg (architecture L1-L4)
 
-Project: **antidote2**. Status: **S5 / M5 BUILT** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
+Project: **antidote2**. Status: **S6 / M6 BUILT** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
 Rules: `docs/STANDARDS.md`. Stages: `docs/STAGES.md`. Design summary: `docs/ANTIDOTE_OVERHAUL_SUMMARY.md`.
 
 ---
@@ -849,3 +849,48 @@ save migrate — T57 scripted replay deterministic. **57/57 tests pass** (T01-T5
 - No survivor manning / orders (M6). No true ortho camera. No gate open/close. No multi-outpost raids.
 - No zone regression on HQ breach. Beacon contests still ignore walls.
 - Repair = remove + rebuild. Fullscreen Defense stays M9.
+
+## L4 - M6 as-built
+
+Goal: survivors are a **commandable squad** from the Map. The leader issues orders, sets roles /
+stances, and can **tactically pause** (safe-zone rule) so the clock freezes while orders still apply.
+Morale reacts to raids and losses; persistent deaths remove perks. An alert rail surfaces key events.
+
+Built as planned with these deviations:
+- Squad "wheel" is a numbered order palette (1-8) in Map order mode (`O`), not a radial widget.
+- Aggressive stance does not attack; it only skips skittish flee. Assist-cure seeks patients but does
+  not administer (player still holds E).
+- Radio / medic / builder role yields differ; no role skill trees (M7).
+- Space pauses from **Map** (or resumes while paused); Field Space remains jump.
+- Survivor melee vulnerability is outside the Haven ring only.
+
+### Modules / state
+
+- `base/orders.js`: roles, stances, `survivorOrder` / `setSurvivorRole` / `setStance`, unit AI, morale,
+  alerts, deaths. Replaces the old post-only `stepSurvivors` loop (called from `host.tick` after raid).
+- `survivor += { stance, order, hp, maxHp, leaveTimer, gatherTimer, skittishTimer, patrolOut }`
+- `state.meta.tacticalPause`; `state.alerts[]` (capped).
+- Default roles: drifter→scout, howler→farmer, brute→hauler. Yield from `orders.roleYield`.
+
+### Commands / events
+
+- `setTacticalPause { on }` — requires `canPause` (`pause_denied`).
+- `survivorOrder { ids, order, x?, z? }` leaderOnly, Map **or** tactical pause.
+- `setSurvivorRole` / `setStance` (incl. `auto_defend` / `auto_work` presets).
+- Events: `survivor_order`, `survivor_role`, `survivor_stance`, `survivor_died`, `survivor_left_morale`,
+  `survivor_hurt`, `tactical_pause`; alerts mirrored for raid/wall/death.
+
+### Connector / view
+
+- Map `O` toggles order mode; select survivors, 1-8 pick order, click ground to issue; F follow, R retreat.
+- Space (Map / while paused) toggles tactical pause. Alert rail + PAUSED banner. Survivors drawn on Map.
+
+### Tests (`tests/engine/m6.test.js`)
+
+T58 roles — T59 orders + Map gate — T60 patrol/gather/assist — T61 skittish + death — T62 pause —
+T63 morale/alerts/migrate — T64 replay. **64/64 tests pass** (T01-T64).
+
+### Known M6 gaps
+
+- No radial squad wheel art. No sim speed controls. Aggressive survivors do not fight.
+- Assist-cure is presence only. No fire/flood cascades. Zone regression on deaths stays later.
