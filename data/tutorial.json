@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "steps": [
+    { "id": "welcome", "text": "Welcome, Restorer. Move with WASD. Survive, cure, rebuild.", "advance": "tick", "after": 90 },
+    { "id": "look", "text": "Click the view to look. Hold RMB to aim. 1-3 switch weapons.", "advance": "tick", "after": 180 },
+    { "id": "map", "text": "Press M for the Map — scout zones and plant Beacons.", "advance": "mode_map" },
+    { "id": "inventory", "text": "Press I near the Workshop/Stash for backpack and crafting.", "advance": "inv_hint", "after": 240 },
+    { "id": "character", "text": "Press K for skills, gear, and quests.", "advance": "char_hint", "after": 240 },
+    { "id": "restore", "text": "Tranq a host, then hold E to administer. Protect them while they stabilize.", "advance": "host_restored" },
+    { "id": "hive", "text": "Tier-2+ zones hide a Hive. Clear the Broodmother before the zone can restore.", "advance": "hive_cleared" },
+    { "id": "done", "text": "You are ready. Cure the land. Esc opens save/load.", "advance": "tick", "after": 120 }
+  ]
+}
