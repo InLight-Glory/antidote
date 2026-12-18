@@ -1,6 +1,6 @@
 # antidote
 
-**Project: antidote2.** Status: FPR overhaul, stage S6 / milestone M6 **BUILT** (S0-S5 / M0-M5 before it).
+**Project: antidote2.** Status: FPR overhaul, stage S7 / milestone M7 **BUILT** (S0-S6 / M0-M6 before it).
 ANTIDOTE is being rebuilt in this folder as a First-Person Restorer (FPR). The
 current playable entry (`index.html`) is the first-person restore loop on the new
 pure, deterministic, multiplayer-ready engine. The previous antidote2 FPS
@@ -121,7 +121,21 @@ Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.m
   freezes but orders still apply. Space again resumes. Field Space stays jump.
 - **Morale** rises/falls with raids, breaches and deaths; very low morale can make a survivor leave.
   Swarm can kill survivors outside the Haven (perk lost). An **alert rail** shows recent events.
-- 7 more tests (T58-T64). Full suite is T01-T64.
+- 7 more tests (T58-T64). Full suite was T01-T64 before M7.
+
+## FPR M7 - what is built (RPG layer)
+
+- **Origin** at the title screen (Survivor / Field Medic / Ranger / Engineer / Quartermaster) sets
+  permanent bonuses. Unspecified joins default to Survivor (neutral) so older tests stay stable.
+- **XP** from restores, nest cures, swarm kills, joins, zone restores, raid survival and quests;
+  level-ups grant skill points (cap 30).
+- Four **skill trees** (Restorer, Warden, Quartermaster, Commander) with 3 nodes each; unlock with
+  points (prereqs enforced).
+- **Gear** slots (vest, headlamp, boots, gloves, charm, backpack): craft or loot into the pack, then
+  equip from the character panel. Bonuses stack with origin and skills.
+- Short **quest** thread: three main beats + a Nest Sweep contract; HUD tracker + toasts.
+- Panel **K**: level / XP / trees / gear / quests. HUD shows an XP bar and active quests.
+- 7 more tests (T65-T71). Full suite is T01-T71.
 
 ## Run tests (Node 18+, no npm install)
 
@@ -129,7 +143,7 @@ Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.m
 node tools/sync-data.js            # regenerate data/*.json.js mirrors + data/_hash.json.js
 node tools/sync-data.js --check    # fails if mirrors are stale
 node tools/make-golden-rng.js      # only when intentionally changing the RNG
-node tests/run.js                  # T01-T64, must be ALL PASS
+node tests/run.js                  # T01-T71, must be ALL PASS
 node tests/run.js T12              # run tests whose name contains "T12"
 ```
 
@@ -140,8 +154,8 @@ python3 -m http.server 8777
 # open http://localhost:8777/   (or double-click index.html: file:// also works)
 ```
 
-Title screen: seed text, 1-4 local (couch) players, 0-3 simulated LAN players, difficulty; **New game** or
-**Continue** (loads the save).
+Title screen: seed text, **Origin**, 1-4 local (couch) players, 0-3 simulated LAN players, difficulty;
+**New game** or **Continue** (loads the save).
 URL flags: `?autostart=1` skips the title, `?seed=<text>` sets the seed (`antidote` starts in rain, `wet`
 starts dry), `?load=1` continues the save, `?canvas=1` forces the canvas-2D fallback (used automatically when the Three.js CDN is unreachable).
 
@@ -173,7 +187,8 @@ Click the 3D view in Field to capture the mouse (pointer lock); Esc releases it 
 | 1-7 (Defense, leader) | Wall / Gate / Dart turret / Purge turret / Flare tower / Repel plate / Flare mine; click to place; X removes |
 | F | interact: take loot into the backpack / cure nest (M0 placeholder) / search a POI building / deposit at a Stockpile |
 | I | inventory: backpack, stash (at the Stash), crafting (at the Workshop) |
-| Esc | menu: resume / save / load / quit (closes the inventory first) |
+| K | character: skill trees, gear, quests |
+| Esc | menu: resume / save / load / quit (closes inventory / character first) |
 | P | mark a point of interest |
 
 Safe zone: the Haven ring (radius 18 m at the origin). In Map or Defense view you are invulnerable only

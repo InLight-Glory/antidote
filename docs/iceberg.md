@@ -1,6 +1,6 @@
 # ANTIDOTE - Iceberg (architecture L1-L4)
 
-Project: **antidote2**. Status: **S6 / M6 BUILT** (2026-12-17). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
+Project: **antidote2**. Status: **S7 / M7 BUILT** (2026-12-18). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
 Rules: `docs/STANDARDS.md`. Stages: `docs/STAGES.md`. Design summary: `docs/ANTIDOTE_OVERHAUL_SUMMARY.md`.
 
 ---
@@ -894,3 +894,45 @@ T63 morale/alerts/migrate — T64 replay. **64/64 tests pass** (T01-T64).
 
 - No radial squad wheel art. No sim speed controls. Aggressive survivors do not fight.
 - Assist-cure is presence only. No fire/flood cascades. Zone regression on deaths stays later.
+
+## L4 - M7 as-built
+
+Goal: each player gets a **character** — Origin at creation, compassion-weighted **XP** / levels,
+four **skill trees**, **gear** slots, and a short **quest** thread (main beats + one contract).
+
+Built as planned with these deviations:
+- Added a neutral **survivor** origin (empty bonuses) as the default when `addPlayer` omits origin /
+  on save migrate, so pre-M7 tests keep hearing/sprint ranges. Title still defaults the pick to
+  Ranger.
+- Pack bonus grows the backpack by full rows (`ceil`), not a ragged cell count.
+- Quest XP on main-beat completion stacks with the triggering event's XP in the same `rpg.step`.
+- Gear craft recipes (vest / boots / pack frame) plus rare-loot vest/gloves; charm/headlamp remain
+  data-defined for tests / later drops.
+- Character panel **K** unlocks skills and equips/unequips gear; no separate creation portraits.
+
+### Modules / state
+
+- `data/rpg.json` + mirror; `src/engine/rpg/rpg.js`; wired in `host.tick` after orders.
+- `player.rpg = { origin, level, xp, xpToNext, points, skills, gear }`
+- `state.quests = { main: {beat,id,status,progress,need}, active[], done[] }`
+- Commands: `unlockSkill`, `equipGear`, `unequipGear`. Origin only at `addPlayer({ origin })`.
+
+### Effects
+
+`A.rpg.bonuses(state, playerId)` feeds administer / reload / range / baton / sprint noise /
+Haven heal / craft cost / wall HP / pack size / loot / appeal / escort resume / commander rally.
+
+### Connector / view
+
+- Title Origin select. HUD XP bar + quest tracker. Panel **K**: trees, gear, quests.
+- Toasts: level_up, skill_unlocked, quest_ready / quest_done, gear_equipped.
+
+### Tests (`tests/engine/m7.test.js`)
+
+T65 origin + bonuses — T66 XP / level / points — T67 unlockSkill prereqs — T68 gear —
+T69 quests — T70 administer/reload bonuses — T71 migrate + replay. **71/71 tests pass** (T01-T71).
+
+### Known M7 gaps
+
+- No portraits / voiced main thread. No respec. No gear durability or set bonuses.
+- Charm / headlamp not in craft list yet. Prestige / hardcore XP deferred to M8.

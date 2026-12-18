@@ -330,7 +330,7 @@ PART F. ROADMAP (each milestone ends playable)
   M6  [BUILT]   Survivors RTS: roles, Map-view orders, tactical pause rules,
                 squad wheel, morale, alerts, persistent deaths.
                 (as-built: docs/iceberg.md "L4 - M6 as-built"; tests T58-T64)
-  M7  [PLANNED] RPG layer: creation, XP, 4 skill trees, gear, quests.
+  M7  [BUILT]   RPG layer: creation, XP, 4 skill trees, gear, quests.
   M8  [PLANNED] Hive bosses, balance, polish, tutorial, Hardcore, release cand.
   M9  [PLANNED] Couch co-op: leader/permissions UI, gamepads, per-pane
                 cameras/HUDs, layouts, Leader Focus, fullscreen Defense.
