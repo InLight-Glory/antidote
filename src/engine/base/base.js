@@ -34,9 +34,17 @@
   }
 
   // M2 saves (no base, no backpack, no meta) gain an HQ with its starting stash and empty packs.
+  // M5: HQ gains core hp; raid state is created; defense solids resync.
   function migrate(state) {
     if (!state.base) state.base = createState(state);
     if (!state.meta) state.meta = { saveVersion: SAVE_VERSION };
+    if (state.base.hq && typeof state.base.hq.hp !== 'number') {
+      var hp = A.dataApi.balance().defense.hqHp;
+      state.base.hq.hp = hp;
+      state.base.hq.maxHp = hp;
+    }
+    if (!state.raid) state.raid = A.base.raid.createState();
+    if (A.world.defense) A.world.defense.migrate(state);
     var ps = A.session.players.list(state);
     for (var i = 0; i < ps.length; i++) equipPlayer(ps[i]);
   }

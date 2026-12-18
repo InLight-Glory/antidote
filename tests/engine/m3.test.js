@@ -101,7 +101,11 @@ test('T35 HQ outpost at the Haven: modules, inHq, stash, backpack, infirmary', (
   const { h, ids } = mkHost(A, 'hq', 2);
   const st = h.peekState();
   const b = st.base;
-  assert.deepEq(b.hq, { x: 0, z: 0, radius: BAL.world.havenRadius, tier: 1, modules: { stash: true, workshop: true, infirmary: true } });
+  assert.deepEq(b.hq, {
+    x: 0, z: 0, radius: BAL.world.havenRadius, tier: 1,
+    modules: { stash: true, workshop: true, infirmary: true },
+    hp: BAL.defense.hqHp, maxHp: BAL.defense.hqHp
+  });
   const O = A.base.outpost;
   assert.ok(O.inHq(st, 0, 0) && O.inHq(st, 17.9, 0) && O.inHq(st, 0, -18), 'inside');
   assert.ok(!O.inHq(st, 18.1, 0) && !O.inHq(st, 40, 40), 'outside');

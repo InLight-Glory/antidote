@@ -38,6 +38,11 @@
     if (MODES.indexOf(mode) < 0) return { ok: false, reason: 'bad_mode' };
     if (!P.byId(state, playerId)) return { ok: false, reason: 'no_player' };
     if (LEADER_MODES[mode] && !P.isLeader(state, playerId)) return { ok: false, reason: 'not_leader' };
+    // M5: Defense also requires standing near an outpost (HQ or a restored-zone marker).
+    if (mode === 'defense') {
+      var near = A.base.outpost.canAccessDefense(state, playerId);
+      if (!near.ok) return near;
+    }
     return { ok: true };
   }
 
@@ -79,6 +84,7 @@
   }
 
   // Caches derived safety flags on the player and returns transition events.
+  // Leaving Defense access range while in Defense forces Field (same as losing leadership).
   function refreshPlayer(state, p) {
     var s = safety(state, p);
     var events = [];
@@ -90,6 +96,10 @@
     if (s.exposed) {
       p.stance = 'crouch';
       p.sprinting = false;
+    }
+    if (p.mode === 'defense' && !A.base.outpost.nearOutpost(state, p)) {
+      p.mode = 'field';
+      events.push({ type: 'mode_changed', playerId: p.id, from: 'defense', mode: 'field', reason: 'not_near_outpost' });
     }
     return events;
   }

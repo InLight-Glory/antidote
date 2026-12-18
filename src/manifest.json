@@ -39,6 +39,8 @@
     "src/engine/world/beacon.js",
     "src/engine/world/build.js",
     "src/engine/world/poi.js",
+    "src/engine/world/defense.js",
+    "src/engine/base/raid.js",
     "src/engine/core/host.js"
   ],
   "net": [
@@ -51,6 +53,7 @@
     "src/connector/worldConnector.js",
     "src/connector/hudConnector.js",
     "src/connector/mapConnector.js",
+    "src/connector/defenseConnector.js",
     "src/connector/saveConnector.js"
   ],
   "view": [

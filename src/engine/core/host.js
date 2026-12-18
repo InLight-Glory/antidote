@@ -27,12 +27,14 @@
       combat: A.combat.core.createState(),
       base: null,
       zones: null,
+      raid: null,
       meta: { saveVersion: A.base.core.SAVE_VERSION },
       marks: {},
       ids: {}
     };
     st.base = A.base.core.createState(st);
     st.zones = A.world.zones.createState(st);
+    st.raid = A.base.raid.createState();
     return st;
   }
 
@@ -43,6 +45,7 @@
       A.combat.core.migrate(state);
       A.base.core.migrate(state);
       A.world.zones.migrate(state);
+      A.base.raid.migrate(state);
     }
     var bus = A.events.createEventBus();
     var log = [];
@@ -102,11 +105,14 @@
       }
       events = events.concat(A.session.players.stepMovement(state, dt));
       events = events.concat(A.session.permissions.refreshAll(state));
-      events = events.concat(A.clock.stepTicks(state.clock, 1));
+      var clockEv = A.clock.stepTicks(state.clock, 1);
+      events = events.concat(clockEv);
       events = events.concat(A.world.weather.step(state, dt));
       events = events.concat(A.combat.core.step(state, dt, events));
       events = events.concat(A.base.core.step(state, dt, events));
       events = events.concat(A.world.zones.step(state, dt, events));
+      events = events.concat(A.base.raid.step(state, dt, clockEv));
+      events = events.concat(A.world.defense.step(state, dt, []));
       events = events.concat(A.world.chunks.stepStreaming(state));
       emitAll(events);
       bus.emit('tick', { tick: state.tick });

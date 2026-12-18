@@ -97,6 +97,11 @@
     var dm = dims(u);
     if (A.combat.weapons.flareNear(state, u.x, u.z)) { u.fsm = 'distracted'; return; }
     if (u.fsm === 'distracted') u.fsm = 'idle';
+    // Raid units keep their wall/core target; retargeting lives in base.raid.actRaidUnit.
+    if (u.waveHostId && String(u.waveHostId).indexOf('raid:') === 0) {
+      if (A.base.raid) A.base.raid.retargetRaidUnit(state, u);
+      return;
+    }
     var seen = A.combat.senses.seenPlayer(state, u, dm.sight, true);
     if (seen) { setChase(u, seen.id, seen.x, seen.z, C().loseSightSec); return; }
     if (u.fsm === 'chase' || u.fsm === 'attack') {
@@ -142,6 +147,10 @@
       else u.fsm = 'idle';
       return;
     }
+    // M5 raid units: walls then HQ core (handled in base.raid so beacon / restore waves stay untouched).
+    if (u.waveHostId && String(u.waveHostId).indexOf('raid:') === 0) {
+      if (A.base.raid && A.base.raid.actRaidUnit(state, u, dt, events)) return;
+    }
     if (u.fsm === 'chase' || u.fsm === 'attack') {
       var tp = A.session.players.byId(state, u.targetId);
       var th = tp ? null : hostById(state, u.targetId);
@@ -183,7 +192,8 @@
       if (lod.think) think(state, u, lod.thinkDt);
       if (lod.move) act(state, u, dt * lod.moveTicks, events);
       if (u.hp <= 0) continue;
-      K().keepOutOfHaven(state, u, 1);
+      // Raid units may cross the Haven ring to hit walls / the HQ core (M5).
+      if (!(u.waveHostId && String(u.waveHostId).indexOf('raid:') === 0)) K().keepOutOfHaven(state, u, 1);
       if (u.fsm === 'idle') {
         u.idleTimer += dt;
         if (u.idleTimer > c.swarmIdleDespawnSec) continue;

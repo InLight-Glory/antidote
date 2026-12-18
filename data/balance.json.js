@@ -450,7 +450,7 @@
       "scoutAdjacent": 1
     },
     "buildings": {
-      "maxBuildings": 32,
+      "maxBuildings": 96,
       "havenMargin": 4,
       "kinds": {
         "beacon": {
@@ -478,6 +478,122 @@
           "radius": 0.5
         }
       }
+    },
+    "defense": {
+      "accessRange": 28,
+      "buildRadius": 22,
+      "hqHp": 500,
+      "maxPieces": 64,
+      "snap": 1,
+      "attendDist": 50,
+      "unattendedDmgPerSec": 4,
+      "sides": [
+        "N",
+        "E",
+        "S",
+        "W"
+      ],
+      "kinds": {
+        "wall": {
+          "name": "Wall",
+          "cost": {
+            "wood": 2,
+            "scrap": 1
+          },
+          "radius": 0.55,
+          "hp": 120,
+          "solid": true,
+          "hx": 0.55,
+          "hz": 0.55,
+          "height": 2.2
+        },
+        "gate": {
+          "name": "Gate",
+          "cost": {
+            "wood": 1,
+            "scrap": 2
+          },
+          "radius": 0.55,
+          "hp": 80,
+          "solid": true,
+          "hx": 0.55,
+          "hz": 0.55,
+          "height": 2
+        },
+        "dart_turret": {
+          "name": "Dart turret",
+          "cost": {
+            "scrap": 3,
+            "wood": 1
+          },
+          "radius": 0.7,
+          "hp": 60,
+          "range": 14,
+          "dmg": 8,
+          "cd": 0.9
+        },
+        "purge_turret": {
+          "name": "Purge turret",
+          "cost": {
+            "scrap": 4,
+            "metal": 1
+          },
+          "radius": 0.75,
+          "hp": 70,
+          "range": 16,
+          "dmg": 18,
+          "cd": 1.6
+        },
+        "flare_tower": {
+          "name": "Flare tower",
+          "cost": {
+            "scrap": 2,
+            "wood": 2
+          },
+          "radius": 0.65,
+          "hp": 50,
+          "pulseEvery": 8,
+          "flareRadius": 10,
+          "flareDuration": 4
+        },
+        "repel_plate": {
+          "name": "Repel plate",
+          "cost": {
+            "scrap": 2
+          },
+          "radius": 0.9,
+          "hp": 40,
+          "triggerRange": 2.5,
+          "slow": 0.45
+        },
+        "flare_mine": {
+          "name": "Flare mine",
+          "cost": {
+            "scrap": 1,
+            "wood": 1
+          },
+          "radius": 0.4,
+          "hp": 20,
+          "triggerRange": 1.8,
+          "flareRadius": 8,
+          "flareDuration": 3,
+          "oneshot": true
+        }
+      }
+    },
+    "raid": {
+      "spawnRadius": [
+        20,
+        26
+      ],
+      "baseSize": 4,
+      "sizePerStrength": 3,
+      "nightGuardFrom": 2,
+      "heatPerExtra": 40,
+      "wallBias": 1,
+      "noiseBias": 0.15,
+      "coreReach": 2.5,
+      "wallReach": 1.4
     },
     "beacon": {
       "firstWaveSec": 6,

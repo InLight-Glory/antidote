@@ -224,6 +224,30 @@
     }
   });
 
+  // ---- M5 Defense fortifications. Leader only, from Defense mode; validity in world.defense.check.
+
+  register({
+    type: 'defPlace',
+    leaderOnly: true,
+    validate: function (p) {
+      var lim = A.dataApi.bal('world.limit');
+      if (A.world.defense.KINDS.indexOf(p.kind) < 0) return 'bad_payload';
+      return finiteIn(p.x, -lim, lim) && finiteIn(p.z, -lim, lim) ? null : 'bad_payload';
+    },
+    apply: function (state, cmd) {
+      return A.world.defense.place(state, A.session.players.byId(state, cmd.playerId), cmd.payload);
+    }
+  });
+
+  register({
+    type: 'defCancel',
+    leaderOnly: true,
+    validate: function (p) { return typeof p.id === 'string' && p.id.length < 32 ? null : 'bad_payload'; },
+    apply: function (state, cmd) {
+      return A.world.defense.cancel(state, A.session.players.byId(state, cmd.playerId), cmd.payload.id);
+    }
+  });
+
   // ---- M3 outpost. Not leaderOnly: everyone manages their own pack, the shared stash and crafting.
   // Allowed in any mode (the stash/workshop range check is the gate).
 
