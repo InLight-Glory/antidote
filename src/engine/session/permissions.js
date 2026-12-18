@@ -73,7 +73,9 @@
   }
 
   // Couch or solo only, and every local player inside the Haven. Never with any remote player.
+  // Hardcore disables tactical / Esc world pause.
   function canPause(state) {
+    if (state.meta && state.meta.hardcore) return false;
     var topo = A.session.players.topology(state);
     if (topo !== 'solo' && topo !== 'couch') return false;
     return allInSafeZone(state);

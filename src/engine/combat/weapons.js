@@ -308,6 +308,7 @@
 
   // Per-player combat upkeep: fall damage, grace, cooldowns, reloads, sprint noise, Haven care, fire.
   function stepPlayers(state, dt, prior, events) {
+    // Hardcore dead players skip all combat upkeep.
     var c = C();
     var nz = A.dataApi.balance().noise;
     var P = A.session.players;
@@ -323,6 +324,7 @@
     var ps = P.list(state);
     for (var i = 0; i < ps.length; i++) {
       var p = ps[i];
+      if (p.dead) continue;
       if (typeof p.hp !== 'number') K().equip(p);
       if (p.graceTimer > 0) {
         p.graceTimer = countDown(p.graceTimer, dt);

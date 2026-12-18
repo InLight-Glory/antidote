@@ -8,6 +8,7 @@
     "data/perks.json.js",
     "data/recipes.json.js",
     "data/rpg.json.js",
+    "data/tutorial.json.js",
     "data/_hash.json.js"
   ],
   "engine": [
@@ -19,6 +20,7 @@
     "src/engine/core/commands.js",
     "src/engine/session/players.js",
     "src/engine/session/permissions.js",
+    "src/engine/session/tutorial.js",
     "src/engine/session/commandset.js",
     "src/engine/world/chunks.js",
     "src/engine/world/collision.js",
@@ -44,6 +46,7 @@
     "src/engine/world/defense.js",
     "src/engine/base/raid.js",
     "src/engine/rpg/rpg.js",
+    "src/engine/world/hive.js",
     "src/engine/core/host.js"
   ],
   "net": [

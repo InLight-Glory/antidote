@@ -29,16 +29,18 @@
       zones: null,
       raid: null,
       quests: null,
-      meta: { saveVersion: A.base.core.SAVE_VERSION },
+      tutorial: null,
+      meta: { saveVersion: A.base.core.SAVE_VERSION, hardcore: !!o.hardcore, tacticalPause: false },
       marks: {},
       ids: {}
     };
     st.base = A.base.core.createState(st);
     st.zones = A.world.zones.createState(st);
+    A.world.hive.migrate(st);
     st.raid = A.base.raid.createState();
     st.quests = A.rpg.createQuests();
+    st.tutorial = A.session.tutorial.createState({ hardcore: !!o.hardcore });
     st.alerts = [];
-    st.meta.tacticalPause = false;
     return st;
   }
 
@@ -51,6 +53,10 @@
       A.world.zones.migrate(state);
       A.base.raid.migrate(state);
       A.rpg.migrate(state);
+      A.world.hive.migrate(state);
+      A.session.tutorial.migrate(state);
+      if (!state.meta) state.meta = { saveVersion: A.base.core.SAVE_VERSION };
+      if (typeof state.meta.hardcore !== 'boolean') state.meta.hardcore = false;
     }
     var bus = A.events.createEventBus();
     var log = [];
@@ -129,6 +135,8 @@
       events = events.concat(A.base.orders.step(state, dt, events));
       // RPG XP/quests after combat/base/zone/raid events so grants see this tick.
       events = events.concat(A.rpg.step(state, dt, events));
+      events = events.concat(A.world.hive.step(state, dt, events));
+      events = events.concat(A.session.tutorial.step(state, dt, events));
       events = events.concat(A.world.chunks.stepStreaming(state));
       emitAll(events);
       bus.emit('tick', { tick: state.tick });

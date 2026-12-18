@@ -95,9 +95,13 @@
         if (!isLive(state, b) || state.tick - z.beacon.plantedTick < minHold) continue;
         z.beacon.dawns++;
         if (z.infestation <= zc.restoreAt) {
-          z.beacon.restoredTick = state.tick;
-          Zs().setState(state, z, 'restored', 'held_until_dawn', events);
-          events.push({ type: 'zone_restored', key: z.key, buildingId: b.id, infestation: z.infestation });
+          if (A.world.hive && A.world.hive.requiresClear(z)) {
+            events.push({ type: 'contest_hold', key: z.key, infestation: z.infestation, need: zc.restoreAt, hive: true });
+          } else {
+            z.beacon.restoredTick = state.tick;
+            Zs().setState(state, z, 'restored', 'held_until_dawn', events);
+            events.push({ type: 'zone_restored', key: z.key, buildingId: b.id, infestation: z.infestation });
+          }
         } else {
           events.push({ type: 'contest_hold', key: z.key, infestation: z.infestation, need: zc.restoreAt });
         }

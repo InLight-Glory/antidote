@@ -27,6 +27,7 @@
     items: function () { return raw('items'); },
     perks: function () { return raw('perks'); },
     rpg: function () { return raw('rpg'); },
+    tutorial: function () { return raw('tutorial'); },
     bal: function (path, fallback) { return get(raw('balance'), path, fallback); },
     item: function (id) { return raw('items').items[id] || null; },
     lootTable: function (id) { return raw('items').lootTables[id] || null; },

@@ -145,6 +145,9 @@
 
   function addXp(state, p, amount, reason, events) {
     if (!p.rpg || !(amount > 0)) return;
+    var mul = (state.meta && state.meta.hardcore) ? (A.dataApi.balance().difficulty.hardcoreXpMul || 1.25) : 1;
+    amount = Math.round(amount * mul);
+    if (!(amount > 0)) return;
     var r = R();
     p.rpg.xp += amount;
     events.push({ type: 'xp_gain', playerId: p.id, amount: amount, reason: reason, xp: p.rpg.xp });
@@ -291,6 +294,15 @@
       var ps2 = A.session.players.list(state);
       for (i = 0; i < ps2.length; i++) addXp(state, ps2[i], table.raid_survived, 'raid_survived', events);
       onQuestEvent(state, 'raid_end_survived', events);
+    } else if (e.type === 'boss_killed') {
+      var amount = table.boss_killed || (A.dataApi.balance().hive && A.dataApi.balance().hive.bossXp) || 120;
+      if (e.playerId) {
+        p = A.session.players.byId(state, e.playerId);
+        if (p) addXp(state, p, amount, 'boss_killed', events);
+      } else {
+        var ps3 = A.session.players.list(state);
+        for (i = 0; i < ps3.length; i++) addXp(state, ps3[i], amount, 'boss_killed', events);
+      }
     }
   }
 

@@ -6,7 +6,7 @@
   var A = root.ANTIDOTE = root.ANTIDOTE || {};
   A.combat = A.combat || {};
 
-  var KINDS = ['skitter', 'guard'];
+  var KINDS = ['skitter', 'guard', 'broodmother'];
   var RESTORING = { administering: true, stabilizing: true };
 
   function C() { return A.dataApi.balance().combat; }
@@ -95,12 +95,28 @@
 
   function think(state, u, thinkDt) {
     var dm = dims(u);
-    if (A.combat.weapons.flareNear(state, u.x, u.z)) { u.fsm = 'distracted'; return; }
+    // Broodmother ignores flares (boss).
+    if (u.kind !== 'broodmother' && A.combat.weapons.flareNear(state, u.x, u.z)) { u.fsm = 'distracted'; return; }
     if (u.fsm === 'distracted') u.fsm = 'idle';
     // Raid units keep their wall/core target; retargeting lives in base.raid.actRaidUnit.
     if (u.waveHostId && String(u.waveHostId).indexOf('raid:') === 0) {
       if (A.base.raid) A.base.raid.retargetRaidUnit(state, u);
       return;
+    }
+    // Hive adds stay on the boss's current player target.
+    if (u.waveHostId && String(u.waveHostId).indexOf('hive:') === 0 && u.kind !== 'broodmother') {
+      var bossId = String(u.waveHostId).slice(5);
+      // waveHostId is 'hive:'+boss.id for adds spawned from boss; boss itself uses 'hive:'+zoneKey.
+      var sw = state.combat.swarm;
+      for (var bi = 0; bi < sw.length; bi++) {
+        if (sw[bi].kind === 'broodmother' && (sw[bi].id === bossId || ('hive:' + sw[bi].id) === u.waveHostId)) {
+          if (sw[bi].targetId) {
+            var bp = A.session.players.byId(state, sw[bi].targetId);
+            if (bp && K().targetable(bp)) { setChase(u, bp.id, bp.x, bp.z, C().loseSightSec); return; }
+          }
+          break;
+        }
+      }
     }
     var seen = A.combat.senses.seenPlayer(state, u, dm.sight, true);
     if (seen) { setChase(u, seen.id, seen.x, seen.z, C().loseSightSec); return; }

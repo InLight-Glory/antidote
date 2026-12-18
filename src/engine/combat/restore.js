@@ -165,7 +165,7 @@
   }
 
   // hp <= 0: respawn at the Haven with half health; patients being restored nearby (or by this
-  // player) are lost.
+  // player) are lost. Hardcore: permanent death (no Haven wake).
   function overwhelm(state, p, events) {
     var r = R();
     var c = A.dataApi.balance().combat;
@@ -175,6 +175,21 @@
       var h = hs[i];
       if (h.fsm !== 'administering' && h.fsm !== 'stabilizing') continue;
       if (h.rescuerId === p.id || K().dist(fx, fz, h.x, h.z) <= r.lostRadius) loseHost(state, h, 'overwhelmed', events);
+    }
+    p.administering = null;
+    p.administerHeld = false;
+    p.reloadTimer = 0;
+    p.fireReq = false;
+    state.combat.stats.overwhelmed++;
+    if (state.meta && state.meta.hardcore) {
+      p.hp = 0;
+      p.dead = true;
+      p.overwhelmed = true;
+      p.graceTimer = 0;
+      p.intent = A.session.players.emptyIntent(false);
+      events.push({ type: 'overwhelmed', playerId: p.id, x: fx, z: fz, hardcore: true });
+      events.push({ type: 'player_dead', playerId: p.id, x: fx, z: fz, reason: 'hardcore' });
+      return;
     }
     var pos = A.session.players.spawnPosition(p.slot);
     p.x = pos.x;
@@ -186,11 +201,6 @@
     p.hp = Math.round(p.maxHp / 2);
     p.graceTimer = c.overwhelmedGraceSec;
     p.overwhelmed = true;
-    p.administering = null;
-    p.administerHeld = false;
-    p.reloadTimer = 0;
-    p.fireReq = false;
-    state.combat.stats.overwhelmed++;
     events.push({ type: 'overwhelmed', playerId: p.id, x: fx, z: fz });
   }
 

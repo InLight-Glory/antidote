@@ -135,7 +135,7 @@ test('T44 zone grid: keys, home zone restored, other zones infested with seeded 
   for (let i = 0; i < 8; i++) if (Z.seedZone(seed, i, 3).infestation !== Z.seedZone(seed, i, -3).infestation) differs = true;
   assert.ok(differs, 'infestation varies across zones');
   assert.eq(BAL.world.gen.version, 1, 'world.gen.version unchanged');
-  assert.deepEq(A.rng.STREAMS, ['TERRAIN', 'NEST', 'LOOT', 'POI', 'ZONE', 'INTERIOR', 'WEATHER']);
+  assert.deepEq(A.rng.STREAMS, ['TERRAIN', 'NEST', 'LOOT', 'POI', 'ZONE', 'INTERIOR', 'WEATHER', 'HIVE']);
 });
 
 test('T45 scouting reveals zones; restoring hosts, curing nests and killing swarm lower infestation', () => {
@@ -386,6 +386,8 @@ test('T47 beacon contest: waves hit the beacon, destroy reverts, hold until dawn
   assert.ok(ofType(ev, 'zone_changed').some((e) => e.key === '-1,0' && e.to === 'infested' && e.reason === 'beacon_destroyed'));
 
   // Hold until dawn. Infestation too high at the first dawn -> still contested.
+  // M8: tier>=minTier zones need hiveCleared; clear so this test stays about beacons (T75 covers the gate).
+  if (zone.hive) zone.hive.cleared = true;
   st.base.stockpile.scrap = 10;
   st.base.stockpile.wood = 10;
   const b2 = plantBeacon(A, h, id, send, -60, 40);

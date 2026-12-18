@@ -10,7 +10,8 @@
     "survivor_joined": 25,
     "zone_restored": 60,
     "quest_done": 35,
-    "raid_survived": 20
+    "raid_survived": 20,
+    "boss_killed": 120
   },
   "origins": {
     "survivor": {

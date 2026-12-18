@@ -201,6 +201,17 @@
           "attackRange": 1.6,
           "sight": 24,
           "hear": 1.1
+        },
+        "broodmother": {
+          "hp": 420,
+          "radius": 1.1,
+          "height": 2.4,
+          "speed": 2.8,
+          "dmg": 14,
+          "attackCd": 1.8,
+          "attackRange": 2.4,
+          "sight": 36,
+          "hear": 1.4
         }
       },
       "swarmLeashDist": 90,
@@ -703,7 +714,20 @@
         "casual": 0,
         "standard": 1,
         "hard": 2
-      }
+      },
+      "hardcoreXpMul": 1.25
+    },
+    "hive": {
+      "minTier": 2,
+      "awakenAt": 55,
+      "challengeRange": 10,
+      "addCount": 3,
+      "phaseThresholds": [
+        0.66,
+        0.33
+      ],
+      "leash": 48,
+      "bossXp": 120
     }
   };
 })(globalThis);

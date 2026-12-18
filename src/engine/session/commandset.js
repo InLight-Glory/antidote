@@ -182,7 +182,7 @@
     }
   });
 
-  // Loot crate / nest first (M0), then a POI interior, then a stockpile deposit (M4).
+  // Loot crate / nest first (M0), then a POI interior, then a stockpile deposit (M4), then hive.
   register({
     type: 'interact',
     leaderOnly: false,
@@ -196,7 +196,9 @@
       if (poi && poi.ok) return poi;
       var dep = A.world.build.deposit(state, pl);
       if (dep && dep.ok) return dep;
-      return poi || dep || res;
+      var hive = A.world.hive.challenge(state, pl);
+      if (hive && hive.ok) return hive;
+      return poi || dep || (hive && !hive.ok && hive.reason !== 'no_hive' ? hive : res);
     }
   });
 
@@ -374,6 +376,36 @@
     },
     apply: function (state, cmd) {
       return A.rpg.unequipGear(state, A.session.players.byId(state, cmd.playerId), cmd.payload.slot);
+    }
+  });
+
+  // ---- M8 Hive / tutorial ----
+
+  register({
+    type: 'challengeHive',
+    leaderOnly: false,
+    validate: function () { return null; },
+    apply: function (state, cmd) {
+      return A.world.hive.challenge(state, A.session.players.byId(state, cmd.playerId));
+    }
+  });
+
+  register({
+    type: 'skipTutorial',
+    leaderOnly: false,
+    validate: function () { return null; },
+    apply: function (state) { return A.session.tutorial.skip(state); }
+  });
+
+  register({
+    type: 'tutorialHint',
+    leaderOnly: false,
+    validate: function (p) {
+      return p.kind === 'inventory' || p.kind === 'character' ? null : 'bad_payload';
+    },
+    apply: function (state, cmd) {
+      var ev = A.session.tutorial.markHint(state, cmd.payload.kind);
+      return { ok: true, events: ev };
     }
   });
 

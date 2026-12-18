@@ -79,7 +79,7 @@
   }
 
   // Players the AI may notice or hurt: alive, not in the post-overwhelm grace, not invulnerable.
-  function targetable(p) { return !!p && p.hp > 0 && !(p.graceTimer > 0) && !p.invulnerable; }
+  function targetable(p) { return !!p && p.hp > 0 && !p.dead && !(p.graceTimer > 0) && !p.invulnerable; }
 
   function nearestPlayer(state, x, z, filter) {
     var ps = A.session.players.list(state);
@@ -206,7 +206,9 @@
     C.hosts.step(state, dt, ev);
     C.swarm.step(state, dt, ev);
     var ps = A.session.players.list(state);
-    for (var i = 0; i < ps.length; i++) if (ps[i].hp <= 0) C.restore.overwhelm(state, ps[i], ev);
+    for (var i = 0; i < ps.length; i++) {
+      if (ps[i].hp <= 0 && !ps[i].dead) C.restore.overwhelm(state, ps[i], ev);
+    }
     return ev;
   }
 

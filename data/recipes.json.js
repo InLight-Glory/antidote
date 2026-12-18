@@ -88,6 +88,31 @@
           "item": "pack_frame",
           "qty": 1
         }
+      },
+      "craft_headlamp": {
+        "name": "Headlamp",
+        "module": "workshop",
+        "in": {
+          "components": 2,
+          "scrap": 1
+        },
+        "out": {
+          "item": "headlamp_basic",
+          "qty": 1
+        }
+      },
+      "craft_charm": {
+        "name": "Charm of Hope",
+        "module": "workshop",
+        "in": {
+          "components": 1,
+          "food": 1,
+          "water": 1
+        },
+        "out": {
+          "item": "charm_hope",
+          "qty": 1
+        }
       }
     }
   };

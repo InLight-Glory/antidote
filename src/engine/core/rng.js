@@ -3,7 +3,7 @@
   'use strict';
   var A = root.ANTIDOTE = root.ANTIDOTE || {};
 
-  var STREAMS = ['TERRAIN', 'NEST', 'LOOT', 'POI', 'ZONE', 'INTERIOR', 'WEATHER'];
+  var STREAMS = ['TERRAIN', 'NEST', 'LOOT', 'POI', 'ZONE', 'INTERIOR', 'WEATHER', 'HIVE'];
 
   // FNV-1a 32-bit with a murmur3 finalizer so short/similar strings spread well.
   function hashSeed(text) {

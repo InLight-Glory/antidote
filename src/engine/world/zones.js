@@ -64,7 +64,7 @@
       key: keyOf(zx, zz), zx: zx, zz: zz, tier: s.tier,
       state: home ? 'restored' : 'infested',
       infestation: s.infestation, heat: 0, revealed: home,
-      beacon: null,
+      beacon: null, hive: null,
       hostsRestored: 0, nestsCleared: 0, swarmKilled: 0,
       changedTick: 0
     };

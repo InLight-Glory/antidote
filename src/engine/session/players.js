@@ -227,6 +227,7 @@
     var events = [];
     for (var i = 0; i < ps.length; i++) {
       var p = ps[i];
+      if (p.dead) continue;
       var it = p.intent;
       var wantJump = !!(it.jump || it.jumpTap);
       var edge = (wantJump || it.vault || it.vaultTap) && !p.jumpHeld;
