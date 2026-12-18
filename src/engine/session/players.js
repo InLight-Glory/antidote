@@ -93,6 +93,7 @@
       intent: emptyIntent(false),
       safe: true,
       invulnerable: false,
+      suspended: false,
       rpg: A.rpg.createRpg(o.origin)
     };
     A.combat.core.equip(p);
@@ -234,10 +235,12 @@
       p.jumpHeld = !!(it.jump || it.vault);
       it.jumpTap = false;
       it.vaultTap = false;
-      if (p.mode !== 'field') {
+      // M9: suspended seats are frozen (same settle-only path as Map/Defense).
+      if (p.suspended || p.mode !== 'field') {
         p.sprinting = false;
         it.lookDx = 0;
         it.lookDy = 0;
+        if (p.suspended) p.intent = emptyIntent(it.crouch);
         if (p.vaulting) finishVault(p);
         settle(p, C.supportAt(state, p.x, p.z, p.y), mv, dt, events);
         continue;

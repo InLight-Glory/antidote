@@ -57,6 +57,27 @@
         "■"
       ]
     },
+    "couch": {
+      "layouts": [
+        "FULL",
+        "H2",
+        "V2",
+        "TOP1_BOTTOM2",
+        "TOP1_BOTTOM3",
+        "QUAD"
+      ],
+      "defaultByCount": {
+        "1": "FULL",
+        "2": "H2",
+        "3": "TOP1_BOTTOM2",
+        "4": "TOP1_BOTTOM3"
+      },
+      "topShareMin": 0.5,
+      "topShareMax": 0.7,
+      "topShareDefault": 0.6,
+      "graceSec": 3,
+      "leaderFocusDefault": true
+    },
     "movement": {
       "walk": 4,
       "sprint": 6.5,

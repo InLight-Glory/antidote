@@ -30,6 +30,7 @@
       raid: null,
       quests: null,
       tutorial: null,
+      couch: null,
       meta: { saveVersion: A.base.core.SAVE_VERSION, hardcore: !!o.hardcore, tacticalPause: false },
       marks: {},
       ids: {}
@@ -40,6 +41,7 @@
     st.raid = A.base.raid.createState();
     st.quests = A.rpg.createQuests();
     st.tutorial = A.session.tutorial.createState({ hardcore: !!o.hardcore });
+    st.couch = A.session.couch.createState(st);
     st.alerts = [];
     return st;
   }
@@ -55,6 +57,7 @@
       A.rpg.migrate(state);
       A.world.hive.migrate(state);
       A.session.tutorial.migrate(state);
+      A.session.couch.migrate(state);
       if (!state.meta) state.meta = { saveVersion: A.base.core.SAVE_VERSION };
       if (typeof state.meta.hardcore !== 'boolean') state.meta.hardcore = false;
     }
@@ -81,6 +84,7 @@
     function addPlayer(opts) {
       var res = A.session.players.add(state, opts);
       if (!res.ok) return { ok: false, reason: res.reason };
+      A.session.couch.rebuildPanes(state);
       var events = res.events.concat(A.session.permissions.refreshPlayer(state, res.player));
       events = events.concat(A.world.chunks.stepStreaming(state));
       emitAll(events);
@@ -90,6 +94,7 @@
     function removePlayer(id) {
       var res = A.session.players.remove(state, id);
       if (!res.ok) return res;
+      A.session.couch.rebuildPanes(state);
       emitAll(res.events.concat(A.world.chunks.stepStreaming(state)));
       return { ok: true };
     }
@@ -137,6 +142,7 @@
       events = events.concat(A.rpg.step(state, dt, events));
       events = events.concat(A.world.hive.step(state, dt, events));
       events = events.concat(A.session.tutorial.step(state, dt, events));
+      events = events.concat(A.session.couch.step(state, dt, events));
       events = events.concat(A.world.chunks.stepStreaming(state));
       emitAll(events);
       bus.emit('tick', { tick: state.tick });

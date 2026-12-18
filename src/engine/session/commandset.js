@@ -38,6 +38,7 @@
     },
     apply: function (state, cmd) {
       var pl = A.session.players.byId(state, cmd.playerId);
+      if (pl.suspended) return { ok: false, reason: 'suspended' };
       var p = cmd.payload;
       var prev = pl.intent;
       pl.intent = {
@@ -406,6 +407,53 @@
     apply: function (state, cmd) {
       var ev = A.session.tutorial.markHint(state, cmd.payload.kind);
       return { ok: true, events: ev };
+    }
+  });
+
+  // ---- M9 Couch co-op ----
+
+  register({
+    type: 'setLayout',
+    leaderOnly: true,
+    validate: function (p) {
+      return A.dataApi.balance().couch.layouts.indexOf(p.layout) < 0 ? 'bad_payload' : null;
+    },
+    apply: function (state, cmd) { return A.session.couch.setLayout(state, cmd.payload.layout); }
+  });
+
+  register({
+    type: 'setLeaderFocus',
+    leaderOnly: true,
+    validate: function (p) { return typeof p.on === 'boolean' ? null : 'bad_payload'; },
+    apply: function (state, cmd) { return A.session.couch.setLeaderFocus(state, cmd.payload.on); }
+  });
+
+  register({
+    type: 'setTopShare',
+    leaderOnly: true,
+    validate: function (p) { return typeof p.share === 'number' ? null : 'bad_payload'; },
+    apply: function (state, cmd) { return A.session.couch.setTopShare(state, cmd.payload.share); }
+  });
+
+  register({
+    type: 'assignPane',
+    leaderOnly: true,
+    validate: function (p) {
+      if (!Number.isInteger(p.pane) || p.pane < 0) return 'bad_payload';
+      if (p.playerId !== undefined && p.playerId !== null && typeof p.playerId !== 'string') return 'bad_payload';
+      return null;
+    },
+    apply: function (state, cmd) {
+      return A.session.couch.assignPane(state, cmd.payload.pane, cmd.payload.playerId);
+    }
+  });
+
+  register({
+    type: 'setFullscreenDefense',
+    leaderOnly: true,
+    validate: function (p) { return typeof p.on === 'boolean' ? null : 'bad_payload'; },
+    apply: function (state, cmd) {
+      return A.session.couch.setFullscreenDefense(state, cmd.payload.on);
     }
   });
 

@@ -50,6 +50,7 @@
     var chk = canSetMode(state, playerId, mode);
     if (!chk.ok) return chk;
     var p = A.session.players.byId(state, playerId);
+    if (p.suspended) return { ok: false, reason: 'suspended' };
     if (p.mode === mode) return { ok: true, events: [] };
     var from = p.mode;
     p.mode = mode;
@@ -57,6 +58,7 @@
       p.intent = A.session.players.emptyIntent(p.intent.crouch);
     }
     var events = [{ type: 'mode_changed', playerId: playerId, from: from, mode: mode }];
+    if (A.session.couch) events = events.concat(A.session.couch.onModeChanged(state, playerId, from, mode));
     return { ok: true, events: events.concat(refreshPlayer(state, p)) };
   }
 
@@ -94,14 +96,17 @@
       events.push({ type: s.inSafeZone ? 'safe_enter' : 'safe_exit', playerId: p.id });
     }
     p.safe = s.inSafeZone;
-    p.invulnerable = s.invulnerable;
-    if (s.exposed) {
+    // Suspended (fullscreen Defense) and post-exit grace force invulnerability.
+    var grace = A.session.couch && A.session.couch.inGrace(state, p.id);
+    p.invulnerable = s.invulnerable || !!p.suspended || grace;
+    if (s.exposed && !p.suspended) {
       p.stance = 'crouch';
       p.sprinting = false;
     }
     if (p.mode === 'defense' && !A.base.outpost.nearOutpost(state, p)) {
       p.mode = 'field';
       events.push({ type: 'mode_changed', playerId: p.id, from: 'defense', mode: 'field', reason: 'not_near_outpost' });
+      if (A.session.couch) events = events.concat(A.session.couch.onModeChanged(state, p.id, 'defense', 'field'));
     }
     return events;
   }
