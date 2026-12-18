@@ -438,7 +438,7 @@
     function render(state, vm) {
       var a = vm.active ? A.session.players.byId(state, vm.active.id) : null;
       var mapCam = a && a.mode === 'map' && vm.map ? vm.map.camera : null;
-      var scale = mapCam ? H / (1.155 * mapCam.height) : (a && a.mode === 'map' ? 1.2 : 3.2);
+      var scale = mapCam ? H / (1.535 * mapCam.height) : (a && a.mode === 'map' ? 1.2 : 3.2);
       var cx = mapCam ? mapCam.x : (a ? a.x : 0), cz = mapCam ? mapCam.z : (a ? a.z : 0);
       xf.cx = cx; xf.cz = cz; xf.scale = scale;
       var sx = function (x) { return W / 2 + (x - cx) * scale; };
