@@ -1,6 +1,6 @@
 # antidote
 
-**Project: antidote2.** Status: FPR overhaul, stage S7 / milestone M7 **BUILT** (S0-S6 / M0-M6 before it).
+**Project: antidote2.** Status: FPR overhaul, stage S8 / milestone M8 **BUILT** (S0-S7 / M0-M7 before it).
 ANTIDOTE is being rebuilt in this folder as a First-Person Restorer (FPR). The
 current playable entry (`index.html`) is the first-person restore loop on the new
 pure, deterministic, multiplayer-ready engine. The previous antidote2 FPS
@@ -135,7 +135,18 @@ Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.m
   equip from the character panel. Bonuses stack with origin and skills.
 - Short **quest** thread: three main beats + a Nest Sweep contract; HUD tracker + toasts.
 - Panel **K**: level / XP / trees / gear / quests. HUD shows an XP bar and active quests.
-- 7 more tests (T65-T71). Full suite is T01-T71.
+- 7 more tests (T65-T71). Full suite was T01-T71 before M8.
+
+## FPR M8 - what is built (Hive bosses, Hardcore, tutorial)
+
+- **Hive** sites on tier ≥ 2 zones (seeded `HIVE` RNG stream). Lower infestation, then **F** near the
+  hive to challenge the **Broodmother** (phases + add spawns). Kill it to clear the hive; tier ≥ 2
+  zones cannot restore at dawn until `hiveCleared`.
+- **Hardcore** title checkbox: no tactical pause; overwhelm is permanent death (no Haven respawn).
+- Short **tutorial** tip rail (skippable with **X**); Hardcore starts with tips skipped.
+- Crafts: **Charm of Hope** and **Headlamp**. Boss kill grants XP. Map labels show hive status;
+  HUD has a boss bar and a dormant/ready hive prompt.
+- 7 more tests (T72-T78). Full suite is T01-T78.
 
 ## Run tests (Node 18+, no npm install)
 
@@ -143,7 +154,7 @@ Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.m
 node tools/sync-data.js            # regenerate data/*.json.js mirrors + data/_hash.json.js
 node tools/sync-data.js --check    # fails if mirrors are stale
 node tools/make-golden-rng.js      # only when intentionally changing the RNG
-node tests/run.js                  # T01-T71, must be ALL PASS
+node tests/run.js                  # T01-T78, must be ALL PASS
 node tests/run.js T12              # run tests whose name contains "T12"
 ```
 
@@ -154,8 +165,8 @@ python3 -m http.server 8777
 # open http://localhost:8777/   (or double-click index.html: file:// also works)
 ```
 
-Title screen: seed text, **Origin**, 1-4 local (couch) players, 0-3 simulated LAN players, difficulty;
-**New game** or **Continue** (loads the save).
+Title screen: seed text, **Origin**, **Hardcore**, 1-4 local (couch) players, 0-3 simulated LAN players,
+difficulty; **New game** or **Continue** (loads the save).
 URL flags: `?autostart=1` skips the title, `?seed=<text>` sets the seed (`antidote` starts in rain, `wet`
 starts dry), `?load=1` continues the save, `?canvas=1` forces the canvas-2D fallback (used automatically when the Three.js CDN is unreachable).
 
@@ -185,7 +196,8 @@ Click the 3D view in Field to capture the mouse (pointer lock); Esc releases it 
 | 1 / 2 / 3 (Map build, leader) | pick Beacon / Stockpile / Outpost marker; click to place; 0 or Esc clears; X removes |
 | B | Defense view (leader near HQ / restored outpost only) |
 | 1-7 (Defense, leader) | Wall / Gate / Dart turret / Purge turret / Flare tower / Repel plate / Flare mine; click to place; X removes |
-| F | interact: take loot into the backpack / cure nest (M0 placeholder) / search a POI building / deposit at a Stockpile |
+| F | interact: loot / cure nest / POI search / stockpile deposit / challenge hive (when ready) |
+| X | skip tutorial tip rail |
 | I | inventory: backpack, stash (at the Stash), crafting (at the Workshop) |
 | K | character: skill trees, gear, quests |
 | Esc | menu: resume / save / load / quit (closes inventory / character first) |

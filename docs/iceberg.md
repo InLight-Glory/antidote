@@ -1,6 +1,6 @@
 # ANTIDOTE - Iceberg (architecture L1-L4)
 
-Project: **antidote2**. Status: **S7 / M7 BUILT** (2026-12-18). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
+Project: **antidote2**. Status: **S8 / M8 BUILT** (2026-12-18). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
 Rules: `docs/STANDARDS.md`. Stages: `docs/STAGES.md`. Design summary: `docs/ANTIDOTE_OVERHAUL_SUMMARY.md`.
 
 ---
@@ -935,4 +935,57 @@ T69 quests — T70 administer/reload bonuses — T71 migrate + replay. **71/71 t
 ### Known M7 gaps
 
 - No portraits / voiced main thread. No respec. No gear durability or set bonuses.
-- Charm / headlamp not in craft list yet. Prestige / hardcore XP deferred to M8.
+- Charm / headlamp crafts + Hardcore / hive boss loop shipped in M8.
+
+## L4 - M8 as-built (Hive bosses, Hardcore, tutorial, polish)
+
+Goal met: **Hive / Broodmother** on tier ≥ `hive.minTier`, **Hardcore**, tip **tutorial**,
+charm/headlamp crafts, Map/HUD hive cues. Deferred: spitter roster, prestige boards, voiced tutorial, full art/audio.
+
+### Engines / data
+
+- `src/engine/world/hive.js` — seeded `zone.hive`, `challenge`, phases + adds, `requiresClear`, `step`.
+- `src/engine/session/tutorial.js` — tip rail from `data/tutorial.json`; skip; Hardcore starts skipped.
+- RNG stream `HIVE` (golden regenerated). `balance.hive` + `combat.swarm.broodmother`.
+- Recipes `craft_charm` / `craft_headlamp`; RPG `boss_killed` XP; Hardcore `xpMul` via meta.
+- Beacon dawn: tier ≥ minTier and !`hive.cleared` → stay contested (`contest_hold` with `hive: true`).
+- Hardcore: `permissions.canPause` false; overwhelm → `player_dead` (no Haven respawn).
+
+### Commands / events
+
+`challengeHive`, `skipTutorial`, `tutorialHint`. Events: `hive_awakened`, `boss_phase`,
+`boss_killed` / `hive_cleared`, `player_dead`, `tutorial_step`, `tutorial_done`.
+
+### Connector / view
+
+Title Hardcore checkbox; HUD tip rail + boss bar + hive prompt; Map zone line + canvas fallback
+show hive; actors scale Broodmother; interact (F) challenges when in range.
+
+### Tests (`tests/engine/m8.test.js`)
+
+T72–T78. **78/78 tests pass** (T01–T78). Browser smoke: title Hardcore, tip + skip, Map hive text,
+dormant hive prompt, Hardcore HUD tag; zero script console errors.
+
+### Known M8 gaps
+
+- Prestige / hardcore leaderboards. Multi-boss roster / spitter. Zone regression on outpost fall.
+- Voiced tutorial. Full art/audio pass.
+
+## L4 - M9 plan (Couch co-op)
+
+Goal: shared-screen co-op — leader/permissions UI, gamepads, per-pane cameras/HUDs, layouts,
+Leader Focus, fullscreen Defense. Gate after M8 RC polish is accepted.
+
+### Scope (ship) vs stretch (defer)
+
+| Ship in M9 | Defer |
+|------------|-------|
+| 2–4 local seats; join/leave; leader handoff UI | Full LAN (M10) |
+| Gamepad binding + focus rings | Custom rebind UI polish |
+| Split / shared layouts; per-pane HUD/camera | Net prediction |
+| Leader Focus + fullscreen Defense from any seat | Cross-play |
+
+### Tests T79+
+
+Seat join/leave — leader handoff — gamepad cmds — layout + focus — Defense fullscreen — migrate/replay.
+Gate: sync-data, ALL PASS, browser smoke (multi-seat).

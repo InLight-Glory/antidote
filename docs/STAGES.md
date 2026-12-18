@@ -14,7 +14,7 @@ Each stage ends playable and with `node tests/run.js` ALL PASS.
 | S5 | M5 | Base build + tower defense: isometric Defense view, walls/turrets/traps, raid pathing, forecast, economy; tests T51-T57 | **BUILT** |
 | S6 | M6 | Survivors RTS: roles, Map-view orders, tactical pause rules, squad wheel, morale, alerts; tests T58-T64 | **BUILT** |
 | S7 | M7 | RPG layer: creation, XP, 4 skill trees, gear, quests | **BUILT** |
-| S8 | M8 | Hive bosses, balance, polish, tutorial, Hardcore, release candidate | PLANNED |
+| S8 | M8 | Hive bosses, Hardcore, tip tutorial, charm/headlamp crafts, Map/HUD hive cues; tests T72-T78 | **BUILT** |
 | S9 | M9 | Couch co-op: leader/permissions UI, gamepads, per-pane cameras/HUDs, layouts, Leader Focus, fullscreen Defense | PLANNED |
 | S10 | M10 | LAN co-op: HOST_LAN.bat, headless Node server, WebSocket NetTransport, handshake (data hash), prediction/interpolation, lobby, reconnect | PLANNED |
 
