@@ -50,12 +50,14 @@
     "src/connector/input.js",
     "src/connector/worldConnector.js",
     "src/connector/hudConnector.js",
+    "src/connector/mapConnector.js",
     "src/connector/saveConnector.js"
   ],
   "view": [
     "src/view/render/cameraRig.js",
     "src/view/render/weatherFx.js",
     "src/view/render/actors.js",
+    "src/view/render/mapLayer.js",
     "src/view/render/renderer.js",
     "src/view/ui/hud.js",
     "src/view/ui/panels.js",

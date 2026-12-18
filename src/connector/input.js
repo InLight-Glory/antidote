@@ -12,6 +12,7 @@
   // opts.pointerLocked() -> true while mouse movement should turn the camera.
   // opts.canFire() -> true when a left click should fire (locked, or no pointer lock available).
   // opts.onInventory() / opts.onMenu(): view-side panel toggles for I and Esc (no command).
+  // opts.mapKey(code) -> true when the Map view consumed the key (building tools 1-3, X remove).
   function create(target, session, notify, opts) {
     var o = opts || {};
     var pointerLocked = o.pointerLocked || function () { return false; };
@@ -86,6 +87,7 @@
     function action(code) {
       var id = session.activeId();
       if (!id) return false;
+      if (o.mapKey && o.mapKey(code)) return true;
       if (WEAPON_KEYS[code]) {
         session.send(id, 'setWeapon', { weapon: WEAPON_KEYS[code] });
         return true;

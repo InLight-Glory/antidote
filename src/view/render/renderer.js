@@ -19,7 +19,7 @@
     container.appendChild(renderer.domElement);
     var scene = new T.Scene();
     scene.fog = new T.Fog(0x9fb7c9, 40, 140);
-    var camera = new T.PerspectiveCamera(75, 1, 0.1, 600);
+    var camera = new T.PerspectiveCamera(75, 1, 0.1, 1200);
     var hemi = new T.HemisphereLight(0xdfefff, 0x4a5a3a, 0.9);
     scene.add(hemi);
     var sun = new T.DirectionalLight(0xffffff, 0.8);
@@ -45,7 +45,8 @@
       woodDark: flat(0x5a4632),
       roof: flat(0x7a3b2e),
       metal: flat(0x7d8a94),
-      door: flat(0x3a2a1e)
+      door: flat(0x3a2a1e),
+      doorOpen: flat(0x0b0b0b)
     };
     var geo = {
       trunk: new T.CylinderGeometry(0.22, 0.32, 2.4, 6),
@@ -94,17 +95,18 @@
     // Buildings fill the collider box (w x d x h) of their kind.
     function poi(g, p, y) {
       var d = DIMS[p.kind];
+      var door = p.looted ? mats.doorOpen : mats.door;
       var b = new T.Group();
       b.position.set(p.x, y, p.z);
       b.rotation.y = p.rot;
       if (p.kind === 'shack') {
         part(b, geo.box, mats.wood, 0, 1.4, 0, d.w, 2.8, d.d);
         part(b, geo.pyramid, mats.roof, 0, 2.8 + (d.h - 2.8) / 2, 0, d.w + 0.4, d.h - 2.8, d.d + 0.4);
-        part(b, geo.box, mats.door, 0, 1.0, d.d / 2 + 0.03, 1.2, 2.0, 0.08);
+        part(b, geo.box, door, 0, 1.0, d.d / 2 + 0.03, 1.2, 2.0, 0.08);
       } else if (p.kind === 'depot') {
         part(b, geo.box, mats.metal, 0, (d.h - 0.25) / 2, 0, d.w, d.h - 0.25, d.d);
         part(b, geo.box, mats.woodDark, 0, d.h - 0.125, 0, d.w + 0.3, 0.25, d.d + 0.3);
-        part(b, geo.box, mats.door, 0, 1.5, d.d / 2 + 0.03, 2.6, 3.0, 0.08);
+        part(b, geo.box, door, 0, 1.5, d.d / 2 + 0.03, 2.6, 3.0, 0.08);
       } else {
         part(b, geo.box, mats.woodDark, 0, 1.5, 0, d.w, 3, d.d);
         var px = d.w / 2 - 0.3, pz = d.d / 2 - 0.3;
@@ -113,7 +115,7 @@
         }
         part(b, geo.box, mats.wood, 0, 7.1, 0, d.w + 0.3, 0.3, d.d + 0.3);
         part(b, geo.pyramid, mats.roof, 0, 7.25 + (d.h - 7.25) / 2, 0, d.w + 0.6, d.h - 7.25, d.d + 0.6);
-        part(b, geo.box, mats.door, 0, 1.0, d.d / 2 + 0.03, 1.2, 2.0, 0.08);
+        part(b, geo.box, door, 0, 1.0, d.d / 2 + 0.03, 1.2, 2.0, 0.08);
       }
       g.add(b);
     }
@@ -185,6 +187,24 @@
     var rig = A.view.cameraRig.create(camera, { ground: groundY, solidsNear: solidsNear });
     var rain = A.view.weatherFx.create(T, scene);
     var actors = A.view.actors.create(T, scene, camera, { ground: groundY });
+    var mapLayer = A.view.mapLayer.create(T, scene, { ground: groundY });
+    var raycaster = new T.Raycaster();
+    var plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
+    var hit = new T.Vector3();
+    var ndc = new T.Vector2();
+
+    // Viewport pixel -> world point on the terrain (plane at y=0, refined once at the local height).
+    function screenToWorld(px, py) {
+      var el = renderer.domElement;
+      var w = el.clientWidth || 1, h = el.clientHeight || 1;
+      ndc.set(px / w * 2 - 1, -(py / h) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      plane.constant = 0;
+      if (!raycaster.ray.intersectPlane(plane, hit)) return null;
+      plane.constant = -groundY(hit.x, hit.z);
+      if (!raycaster.ray.intersectPlane(plane, hit)) return null;
+      return { x: hit.x, z: hit.z };
+    }
 
     var R = A.dataApi.bal('world.havenRadius');
     var ringMat = new T.MeshBasicMaterial({ color: SAFE_COLOR, side: T.DoubleSide });
@@ -329,9 +349,11 @@
       scene.background = sky;
       scene.fog.color = sky;
 
-      var kind = ap ? rig.update(ap, dt) : '';
-      var far = 600;
-      if (kind === 'map') { scene.fog.near = 400; scene.fog.far = 600; }
+      var mapCam = vm.map ? vm.map.camera : null;
+      var kind = ap ? rig.update(ap, dt, mapCam) : '';
+      var far = 1200;
+      var camH = mapCam ? mapCam.height : 150;
+      if (kind === 'map') { scene.fog.near = camH + 250; scene.fog.far = camH + 500; }
       else if (kind === 'defense') { scene.fog.near = 120; scene.fog.far = 260; }
       else if (kind) { scene.fog.near = w.fogNear; scene.fog.far = w.fogFar; far = w.fogFar; }
       // Chunks fully inside the fog are skipped (Field only; Map/Defense see everything loaded).
@@ -343,6 +365,7 @@
       }
       rain.update(dt, camera.position, w.intensity, kind === 'first' || kind === 'third');
       actors.update(dt, { player: ap, cameraKind: kind });
+      mapLayer.update(vm, kind, camH, t / 1000);
       renderer.render(scene, camera);
       return { camera: kind };
     }
@@ -355,7 +378,7 @@
 
     return {
       kind: 'three', element: renderer.domElement, addChunk: addChunk, removeChunk: removeChunk,
-      syncCombat: actors.sync, render: render, resize: resize
+      syncCombat: actors.sync, render: render, resize: resize, screenToWorld: screenToWorld
     };
   }
 
@@ -368,11 +391,56 @@
     var combat = null;
     var flareR = A.dataApi.bal('combat.gadgets.flareRadius');
     var HOST_DOT = { stunned: '#4fe3e3', administering: '#4fe3e3', stabilizing: '#4fe3e3', restored: '#e2b48c', lost: '#666', chase: '#d0405a' };
+    var ZONE_RGB = { infested: '122,63,176', contested: '242,163,58', restored: '216,194,90', thriving: '61,220,132' };
+    var xf = { cx: 0, cz: 0, scale: 1 };
+
+    function screenToWorld(px, py) { return { x: xf.cx + (px - W / 2) / xf.scale, z: xf.cz + (py - H / 2) / xf.scale }; }
+
+    function drawZones(vm, sx, sz, scale) {
+      var zs = vm.zones;
+      if (!zs) return;
+      ctx.textAlign = 'center';
+      zs.list.forEach(function (z) {
+        ctx.fillStyle = z.revealed ? 'rgba(' + ZONE_RGB[z.state] + ',' + (z.state === 'infested' ? 0.12 + 0.3 * z.infestation / 100 : 0.26) + ')' : 'rgba(20,24,28,0.6)';
+        ctx.fillRect(sx(z.x0), sz(z.z0), z.size * scale, z.size * scale);
+        ctx.strokeStyle = z.state === 'contested' ? '#ffc46b' : 'rgba(255,255,255,0.5)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(sx(z.x0), sz(z.z0), z.size * scale, z.size * scale);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 12px system-ui, sans-serif';
+        var mx = sx(z.x0 + z.size / 2), mz = sz(z.z0 + z.size / 2);
+        ctx.fillText(z.revealed ? (z.home ? 'HAVEN' : z.name + ' T' + z.tier) : 'UNSCOUTED', mx, mz - 6);
+        ctx.font = '11px system-ui, sans-serif';
+        if (z.revealed && !z.home) ctx.fillText(z.label + ' ' + z.infestation + '%', mx, mz + 9);
+      });
+    }
+
+    function drawBuildings(vm, sx, sz, scale) {
+      if (!vm.zones) return;
+      vm.zones.buildings.forEach(function (b) {
+        var r = Math.max(4, 1.2 * scale);
+        ctx.fillStyle = b.kind === 'beacon' ? (b.underAttack ? '#ff4d4d' : '#ffc46b') : b.kind === 'stockpile' ? '#c98a4a' : '#56a8f5';
+        ctx.beginPath(); ctx.arc(sx(b.x), sz(b.z), r, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#111'; ctx.lineWidth = 1; ctx.stroke();
+        if (b.kind === 'beacon' && b.live) {
+          ctx.strokeStyle = '#ffc46b'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(sx(b.x), sz(b.z), r + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * b.hp / b.maxHp); ctx.stroke();
+        }
+      });
+      var g = vm.map && vm.map.ghost;
+      if (g) {
+        ctx.strokeStyle = g.ok ? '#4fe3e3' : '#ff4d4d';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(sx(g.x), sz(g.z), Math.max(6, (g.radius + 2) * scale), 0, 7); ctx.stroke();
+      }
+    }
 
     function render(state, vm) {
       var a = vm.active ? A.session.players.byId(state, vm.active.id) : null;
-      var scale = a && a.mode === 'map' ? 1.2 : 3.2;
-      var cx = a ? a.x : 0, cz = a ? a.z : 0;
+      var mapCam = a && a.mode === 'map' && vm.map ? vm.map.camera : null;
+      var scale = mapCam ? H / (1.155 * mapCam.height) : (a && a.mode === 'map' ? 1.2 : 3.2);
+      var cx = mapCam ? mapCam.x : (a ? a.x : 0), cz = mapCam ? mapCam.z : (a ? a.z : 0);
+      xf.cx = cx; xf.cz = cz; xf.scale = scale;
       var sx = function (x) { return W / 2 + (x - cx) * scale; };
       var sz = function (z) { return H / 2 + (z - cz) * scale; };
       ctx.fillStyle = vm.clock.phase === 'day' ? '#6f9a5a' : '#2c3b2a';
@@ -386,6 +454,8 @@
         v.loot.forEach(function (l) { ctx.fillStyle = '#f2c94c'; ctx.fillRect(sx(l.x) - 2, sz(l.z) - 2, 4, 4); });
         v.nests.forEach(function (n) { ctx.fillStyle = n.cured ? '#6fe3a0' : '#9b2fae'; ctx.beginPath(); ctx.arc(sx(n.x), sz(n.z), 1.2 * scale, 0, 7); ctx.fill(); });
       });
+      if (mapCam) drawZones(vm, sx, sz, scale);
+      drawBuildings(vm, sx, sz, scale);
       if (state.base) {
         var mods = A.dataApi.balance().base.modules;
         var MOD_COL = { stash: '#f2c94c', workshop: '#c98a4a', infirmary: '#f0f0f0' };
@@ -455,6 +525,7 @@
       removeChunk: function (key) { delete views[key]; },
       syncCombat: function (v) { combat = v; },
       render: render,
+      screenToWorld: screenToWorld,
       resize: function (w, h) { W = canvas.width = w; H = canvas.height = h; }
     };
   }

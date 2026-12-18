@@ -25,8 +25,27 @@
     stack_full: 'stack is full',
     occupied: 'slot taken by another item',
     bad_slot: 'invalid slot',
-    no_container: 'no container'
+    no_container: 'no container',
+    not_revealed: 'zone not scouted yet',
+    home_zone: 'the HQ zone needs no beacon',
+    in_haven: 'too close to the HQ',
+    zone_has_beacon: 'this zone already has a beacon',
+    zone_restored: 'zone already restored',
+    blocked: 'something is in the way',
+    cant_afford: 'not enough resources in the stockpile / stash',
+    too_many: 'building limit reached',
+    out_of_bounds: 'outside the world',
+    already_looted: 'already searched',
+    nothing_to_deposit: 'no resources in your backpack',
+    locked: 'a restored zone keeps its beacon',
+    no_building: 'no building there'
   };
+
+  var ZONE_NAMES = ['Ashfield', 'Cold Hollow', 'Rustwater', 'Pinefall', 'Grey Acre', 'Lantern Rise', 'Briar Flats', 'Stillbrook',
+    'Copper Vale', 'Hushwood', 'Mire End', 'Old Quarry', 'Saltmarsh', 'Thornridge', 'Wren Moor', 'Emberlea'];
+  var ZONE_STATE_LABEL = { infested: 'INFESTED', contested: 'CONTESTED', restored: 'RESTORED', thriving: 'THRIVING' };
+  var BUILDING_NAMES = { beacon: 'Beacon', stockpile: 'Stockpile', outpost_marker: 'Outpost marker' };
+  var POI_NAMES = { shack: 'shack', watchtower: 'watchtower', depot: 'depot' };
 
   var WEAPON_NAMES = { tranq: 'Tranq pistol', baton: 'Baton', purge: 'Purge launcher' };
   var KIND_NAMES = { drifter: 'Drifter', howler: 'Howler', brute: 'Brute', skitter: 'Skitter', guard: 'Guard' };
@@ -165,6 +184,78 @@
     };
   }
 
+  // Seeded flavour name for a zone (view only).
+  function zoneName(state, key) {
+    if (key === state.zones.homeKey) return 'Haven';
+    return ZONE_NAMES[A.rng.hashSeed(state.worldSeed + '|zone|' + key) % ZONE_NAMES.length];
+  }
+
+  function beaconVm(state, z) {
+    if (!z.beacon) return null;
+    var b = A.world.build.byId(state, z.beacon.id);
+    if (!b) return null;
+    return {
+      id: b.id, x: b.x, z: b.z, hp: b.hp, maxHp: b.maxHp, dawns: z.beacon.dawns,
+      nextWaveSec: z.state === 'contested' ? Math.max(0, Math.ceil((z.beacon.nextWaveTick - state.tick) / state.hz)) : null,
+      underAttack: z.beacon.lastHitTick >= 0 && state.tick - z.beacon.lastHitTick < state.hz * 1.5,
+      heldSec: Math.floor((state.tick - z.beacon.plantedTick) / state.hz)
+    };
+  }
+
+  function zoneVm(state, z) {
+    var bd = A.world.zones.bounds(z.zx, z.zz);
+    return {
+      key: z.key, name: zoneName(state, z.key), zx: z.zx, zz: z.zz, x0: bd.x0, z0: bd.z0, size: bd.size,
+      state: z.state, label: ZONE_STATE_LABEL[z.state], tier: z.tier, revealed: z.revealed,
+      home: z.key === state.zones.homeKey,
+      infestation: Math.round(z.infestation), heat: z.heat, beacon: beaconVm(state, z),
+      hostsRestored: z.hostsRestored, nestsCleared: z.nestsCleared
+    };
+  }
+
+  // Zone grid, buildings and the active player's zone / POI / stockpile prompts.
+  function zonesVm(state, ap) {
+    if (!state.zones) return null;
+    var Z = A.world.zones;
+    var keys = Object.keys(state.zones.byKey).sort();
+    var list = keys.map(function (k) { return zoneVm(state, state.zones.byKey[k]); });
+    var cur = ap ? Z.zoneAt(state, ap.x, ap.z) : null;
+    var cfg = A.dataApi.balance();
+    var buildings = (state.world.buildings || []).map(function (b) {
+      var z = Z.get(state, b.zone);
+      return {
+        id: b.id, kind: b.kind, name: BUILDING_NAMES[b.kind] || b.kind, x: b.x, y: b.y, z: b.z, zone: b.zone,
+        hp: b.hp === undefined ? null : b.hp, maxHp: b.maxHp === undefined ? null : b.maxHp,
+        zoneState: z ? z.state : null, live: A.world.beacon.isLive(state, b),
+        underAttack: !!(z && z.beacon && z.beacon.id === b.id && z.beacon.lastHitTick >= 0 && state.tick - z.beacon.lastHitTick < state.hz * 1.5)
+      };
+    });
+    var prompt = null;
+    if (ap && ap.mode === 'field') {
+      var near = A.world.poi.nearest(state, ap);
+      if (near) {
+        var looted = A.world.poi.isLooted(state, near.key, near.poi.id);
+        prompt = looted ? { text: 'The ' + POI_NAMES[near.poi.kind] + ' has been searched', kind: 'dim' }
+          : { text: 'F - search the ' + POI_NAMES[near.poi.kind], kind: 'ready' };
+      } else if (A.world.build.nearestOfKind(state, ap, 'stockpile', cfg.buildings.kinds.stockpile.depositRange)) {
+        prompt = { text: 'STOCKPILE - F to drop your resources', kind: 'ready' };
+      }
+    }
+    return {
+      list: list,
+      current: cur ? zoneVm(state, cur) : null,
+      buildings: buildings,
+      prompt: prompt,
+      restoreAt: cfg.zones.restoreAt,
+      thrivingAt: cfg.zones.thrivingAt,
+      counts: {
+        restored: list.filter(function (z) { return !z.home && (z.state === 'restored' || z.state === 'thriving'); }).length,
+        contested: list.filter(function (z) { return z.state === 'contested'; }).length,
+        scouted: list.filter(function (z) { return z.revealed && !z.home; }).length
+      }
+    };
+  }
+
   function clockText(clock) {
     var tod = A.clock.timeOfDay(clock);
     var mins = Math.floor(tod * 24 * 60);
@@ -214,8 +305,43 @@
       chunks: { loaded: state.world.loaded.length, radius: state.world.stream.radius, clusters: state.world.stream.clusters },
       marks: state.marks,
       combat: combatVm(state, ap),
-      base: baseVm(state, ap)
+      base: baseVm(state, ap),
+      zones: zonesVm(state, ap)
     };
+  }
+
+  function zoneLabel(state, key) {
+    return state.zones ? zoneName(state, key) + ' (' + key + ')' : key;
+  }
+
+  function itemsText(items, lost) {
+    if (!items || !items.length) return 'nothing useful';
+    return items.map(function (it) { return it.qty + ' ' + itemName(it.itemId); }).join(', ') + (lost ? ' (' + lost + ' left behind: backpack full)' : '');
+  }
+
+  // Zone / Map / POI toasts (M4).
+  function formatZone(e, state, session) {
+    var mine = e.playerId && session.isLocal(e.playerId);
+    switch (e.type) {
+      case 'zone_revealed': return { text: 'Scouted ' + zoneLabel(state, e.key) + ': tier ' + e.tier + ', ' + e.infestation + '% infested', kind: 'info' };
+      case 'zone_changed':
+        if (e.to === 'contested') return { text: zoneLabel(state, e.key) + ' CONTESTED - hold the beacon until dawn', kind: 'warn' };
+        if (e.to === 'restored' && e.reason !== 'survivors') return { text: zoneLabel(state, e.key) + ' RESTORED!', kind: 'good' };
+        if (e.to === 'thriving') return { text: zoneLabel(state, e.key) + ' is THRIVING', kind: 'good' };
+        if (e.to === 'infested' && e.reason === 'beacon_withdrawn') return { text: 'Beacon withdrawn - ' + zoneLabel(state, e.key) + ' falls back to the infestation', kind: 'warn' };
+        return null;
+      case 'beacon_destroyed': return { text: 'BEACON DESTROYED - ' + zoneLabel(state, e.key) + ' lost to the infestation', kind: 'warn' };
+      case 'beacon_wave':
+        return e.attended ? { text: 'Swarm wave heading for the beacon (' + e.count + ')' + (e.night ? ' - night raid' : ''), kind: 'warn' }
+          : { text: 'Unattended beacon in ' + zoneLabel(state, e.key) + ' took ' + e.dmg + ' damage', kind: 'warn' };
+      case 'beacon_low': return { text: 'Beacon under 30% - defend it!', kind: 'warn' };
+      case 'contest_hold': return { text: 'Dawn: beacon held, but infestation ' + Math.round(e.infestation) + '% > ' + e.need + '% - keep curing', kind: 'warn' };
+      case 'building_placed': return { text: nameOf(state, e.playerId) + ' placed a ' + (BUILDING_NAMES[e.kind] || e.kind) + ' in ' + zoneLabel(state, e.key), kind: 'good' };
+      case 'building_removed': return { text: (BUILDING_NAMES[e.kind] || e.kind) + ' removed', kind: 'info' };
+      case 'poi_looted': return { text: nameOf(state, e.playerId) + ' searched the ' + (POI_NAMES[e.kind] || e.kind) + ': ' + itemsText(e.items, e.lost), kind: e.lost ? 'warn' : 'good' };
+      case 'stockpile_deposit': return mine ? { text: 'Dropped ' + itemsText(e.items, 0) + ' at the stockpile', kind: 'good' } : null;
+      default: return null;
+    }
   }
 
   function hostName(state, id) {
@@ -294,10 +420,10 @@
         return session.isLocal(e.playerId) ? { text: nameOf(state, e.playerId) + ': ' + (e.view === 'third' ? 'third' : 'first') + ' person', kind: 'info' } : null;
       case 'hard_landing':
         return session.isLocal(e.playerId) ? { text: nameOf(state, e.playerId) + ': hard landing (' + e.height.toFixed(1) + ' m)', kind: 'warn' } : null;
-      default: return formatCombat(e, state, session);
+      default: return formatZone(e, state, session) || formatCombat(e, state, session);
     }
   }
 
   A.connector = A.connector || {};
-  A.connector.hud = { build: build, formatEvent: formatEvent };
+  A.connector.hud = { build: build, formatEvent: formatEvent, zoneName: zoneName, BUILDING_NAMES: BUILDING_NAMES };
 })(globalThis);

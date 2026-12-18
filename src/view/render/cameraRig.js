@@ -56,12 +56,14 @@
       camera.rotation.set(p.pitch, p.yaw, 0);
     }
 
-    // p = engine player from the snapshot. Returns the camera kind used.
-    function update(p, dt) {
+    // p = engine player from the snapshot; mapCam = {x, z, height} (pan/zoom) from vm.map.
+    // Returns the camera kind used.
+    function update(p, dt, mapCam) {
       if (p.mode === 'map') {
         setKind('map');
-        camera.position.set(p.x, p.y + 150, p.z + 0.01);
-        camera.lookAt(p.x, p.y, p.z);
+        var mx = mapCam ? mapCam.x : p.x, mz = mapCam ? mapCam.z : p.z;
+        camera.position.set(mx + NUDGE, p.y + (mapCam ? mapCam.height : 150), mz + 0.01);
+        camera.lookAt(mx + NUDGE, p.y, mz);
       } else if (p.mode === 'defense') {
         setKind('defense');
         camera.position.set(p.x + 38, p.y + 42, p.z + 38);

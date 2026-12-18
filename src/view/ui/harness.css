@@ -47,7 +47,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .tag.rain { background: #3a6f9a; }
 .hud-lockhint { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); background: rgba(0,0,0,0.55); padding: 6px 14px; border-radius: 8px; font-size: 13px; }
 .hud-help { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.45); padding: 6px 12px; border-radius: 8px; font-size: 12px; max-width: 92vw; text-align: center; line-height: 1.5; }
-.hud-toasts { bottom: 74px; }
+.hud-toasts { bottom: 132px; }
 .hud-toast.good { border-left: 3px solid #3ddc84; }
 
 /* Combat HUD (M2) */
@@ -153,3 +153,27 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .title-card button.secondary { background: #1d2a22; color: #eee; border: 1px solid #3a5a46; margin-top: 8px; font-size: 14px; }
 .title-card button.secondary:disabled { opacity: 0.5; cursor: default; }
 .title-card .save-info { display: block; font-size: 11px; opacity: 0.7; font-weight: 400; margin-top: 2px; }
+
+/* Zones & Map (M4): zone card, Map build palette, POI prompt */
+.hud-zone { position: absolute; left: 14px; top: 150px; width: 300px; background: rgba(0,0,0,0.5); padding: 7px 10px; border-radius: 8px; font-size: 12px; }
+.hud-zone .zh { font-size: 13px; margin-bottom: 4px; }
+.hud-zone .ztag { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 3px; color: #111; text-shadow: none; letter-spacing: 0.06em; }
+.hud-zone .zrow { margin: 3px 0; }
+.hud-zone .zrow.alert { color: #ff8a8a; font-weight: 700; }
+.hud-zone .dim, .hud-palette .dim { opacity: 0.65; }
+.hud-bar.inf { position: relative; overflow: visible; }
+.hud-bar.inf .hud-bar-fill { background: linear-gradient(90deg, #b58bff, #7a3fb0); }
+.hud-bar.inf .mark { position: absolute; top: -3px; width: 2px; height: 14px; background: #ffe28a; }
+.hud-bar.beacon .hud-bar-fill { background: #ffc46b; }
+.hud-palette { position: absolute; left: 14px; bottom: 74px; width: 330px; background: rgba(8,16,22,0.78); border: 1px solid #2d6f8f; padding: 8px 10px; border-radius: 8px; font-size: 12px; }
+.hud-palette .ph { font-weight: 800; letter-spacing: 0.08em; margin-bottom: 5px; }
+.hud-palette .pi { padding: 3px 6px; border-radius: 4px; margin: 2px 0; background: rgba(255,255,255,0.06); }
+.hud-palette .pi.on { background: rgba(79,227,227,0.25); outline: 1px solid #4fe3e3; }
+.hud-palette .pi.poor b, .hud-palette .pi.poor { color: #ff9a9a; }
+.hud-palette .pi.off { opacity: 0.5; }
+.hud-palette .gs { margin-top: 6px; font-weight: 700; }
+.hud-palette .gs.ok { color: #4fe3e3; }
+.hud-palette .gs.bad { color: #ff7a7a; }
+.hud-palette .hv { margin-top: 4px; }
+.hud-poiprompt { position: absolute; left: 50%; top: 68%; transform: translateX(-50%); background: rgba(30,26,10,0.8); border: 1px solid #f2c94c; padding: 6px 16px; border-radius: 8px; font-weight: 700; }
+.hud-poiprompt.dim { border-color: #777; opacity: 0.75; font-weight: 400; }

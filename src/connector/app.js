@@ -54,10 +54,18 @@
       if (on && locked()) doc.exitPointerLock();
     }
 
+    var map = A.connector.map.create(session, {
+      element: viewport,
+      screenToWorld: renderer.screenToWorld,
+      notify: hud.toast,
+      blocked: function () { return panels.isOpen(); }
+    });
+
     // The click that grabs the pointer must not also fire; without pointer lock every click fires.
     var input = A.connector.input.create(root, session, hud.toast, {
       pointerLocked: locked,
-      canFire: function () { return (locked() || !canLock) && !panels.isOpen(); },
+      canFire: function () { return (locked() || !canLock) && !panels.isOpen() && activeMode() === 'field'; },
+      mapKey: map.key,
       onInventory: function () { openPanel('inv'); },
       onMenu: function () {
         if (panels.isOpen('inv') && !panels.isOpen('menu')) { panels.toggle('inv', false); return; }
@@ -105,6 +113,7 @@
         if (locked() && (activeMode() !== 'field' || panels.isOpen())) doc.exitPointerLock();
         world.sync(snap.state);
         var vm = A.connector.hud.build(snap.state, session);
+        vm.map = map.build(snap.state);
         hud.update(vm, { pointerLocked: locked(), canLock: canLock, panelOpen: panels.isOpen() });
         panels.update(vm, { paused: paused, save: saveLabel(saver.info()) });
         renderer.render(snap.state, vm);
@@ -119,6 +128,7 @@
       renderer: renderer,
       world: world,
       input: input,
+      map: map,
       panels: panels,
       saver: saver,
       frames: function () { return frames; }

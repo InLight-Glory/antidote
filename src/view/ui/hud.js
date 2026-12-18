@@ -172,6 +172,76 @@
     return { update: update };
   }
 
+  var ZONE_COLORS = { infested: '#c49bff', contested: '#ffc46b', restored: '#ffe28a', thriving: '#7cf0b0' };
+  var GHOST_TEXT = {
+    not_revealed: 'zone not scouted', home_zone: 'HQ zone - no beacon needed', in_haven: 'too close to the HQ',
+    zone_has_beacon: 'zone already has a beacon', zone_restored: 'zone already restored', blocked: 'blocked',
+    cant_afford: 'not enough resources', too_many: 'building limit', out_of_bounds: 'out of bounds'
+  };
+
+  // Zones (M4): current zone card, Map building palette, POI / stockpile prompt.
+  function createZones(rootEl) {
+    var card = el('div', 'hud-zone', rootEl);
+    var palette = el('div', 'hud-palette', rootEl);
+    var prompt = el('div', 'hud-poiprompt', rootEl);
+    var lastCard = '', lastPal = '';
+
+    function cardHtml(zs) {
+      var c = zs.current;
+      if (!c) return '';
+      var col = ZONE_COLORS[c.state];
+      var html = '<div class="zh"><b>' + (c.home ? 'Haven (HQ)' : c.name) + '</b> <span class="dim">' + c.key + (c.home ? '' : ' &middot; tier ' + c.tier) + '</span>' +
+        ' <span class="ztag" style="background:' + col + '">' + c.label + '</span></div>';
+      if (!c.home) {
+        html += '<div class="zrow">Infestation <b>' + c.infestation + '%</b>' + (c.heat ? ' &middot; heat ' + c.heat : '') +
+          '</div><div class="hud-bar inf"><div class="hud-bar-fill" style="width:' + c.infestation + '%"></div><div class="mark" style="left:' + zs.restoreAt + '%"></div></div>';
+      }
+      var b = c.beacon;
+      if (b && c.state === 'contested') {
+        html += '<div class="zrow' + (b.underAttack ? ' alert' : '') + '">BEACON ' + Math.round(b.hp) + '/' + b.maxHp + (b.underAttack ? ' &middot; UNDER ATTACK' : '') +
+          ' &middot; next wave ' + b.nextWaveSec + ' s</div><div class="hud-bar beacon"><div class="hud-bar-fill" style="width:' + (100 * b.hp / b.maxHp) + '%"></div></div>' +
+          '<div class="zrow dim">Hold until dawn with infestation &le; ' + zs.restoreAt + '% to restore</div>';
+      } else if (c.state === 'infested' && !c.home) {
+        html += '<div class="zrow dim">Cure hosts / nests here, then the leader plants a Beacon (M)</div>';
+      } else if (c.state === 'restored' && !c.home) {
+        html += '<div class="zrow dim">Restored - thrives at a later dawn under ' + zs.thrivingAt + '%</div>';
+      }
+      html += '<div class="zrow dim">Zones restored ' + zs.counts.restored + ' &middot; contested ' + zs.counts.contested + ' &middot; scouted ' + zs.counts.scouted + '</div>';
+      return html;
+    }
+
+    function paletteHtml(map) {
+      var html = '<div class="ph">MAP &middot; BUILD' + (map.leader ? '' : ' <span class="tag">leader only</span>') + '</div>';
+      html += map.palette.map(function (it) {
+        return '<div class="pi' + (it.on ? ' on' : '') + (it.affordable ? '' : ' poor') + (map.leader ? '' : ' off') + '"><b>' + it.key + '</b> ' + it.name +
+          ' <span class="dim">' + it.cost + '</span></div>';
+      }).join('');
+      var g = map.ghost;
+      if (g) html += '<div class="gs ' + (g.ok ? 'ok' : 'bad') + '">' + (g.ok ? 'Valid - click to place' : 'Invalid: ' + (GHOST_TEXT[g.reason] || g.reason)) + '</div>';
+      var hv = map.hover;
+      if (hv) {
+        var zt = hv.zone ? (hv.zone.revealed ? hv.zone.name + ' &middot; ' + hv.zone.state + ' ' + hv.zone.infestation + '%' : 'unscouted zone') : 'unknown zone';
+        html += '<div class="hv dim">' + hv.x + ', ' + hv.z + ' &middot; ' + zt + (hv.building ? ' &middot; <b>' + hv.building.name + '</b>' + (map.leader ? ' (X removes)' : '') : '') + '</div>';
+      }
+      html += '<div class="hv dim">' + (map.leader ? '1-3 pick &middot; click place &middot; Esc/0 clear &middot; ' : '') + 'RMB drag pan &middot; wheel zoom &middot; H recentre &middot; P ping cursor (scouts next zone)</div>';
+      return html;
+    }
+
+    function update(zs, map, field, panelOpen) {
+      var ch = zs && !panelOpen ? cardHtml(zs) : '';
+      show(card, !!ch);
+      if (ch !== lastCard) { card.innerHTML = ch; lastCard = ch; }
+      var ph = map ? paletteHtml(map) : '';
+      show(palette, !!ph);
+      if (ph !== lastPal) { palette.innerHTML = ph; lastPal = ph; }
+      var pr = zs && field && !panelOpen ? zs.prompt : null;
+      show(prompt, !!pr);
+      if (pr) { prompt.textContent = pr.text; prompt.className = 'hud-poiprompt ' + pr.kind; }
+    }
+
+    return { update: update };
+  }
+
   function create(parent, rendererKind) {
     var rootEl = el('div', 'hud', parent);
     var banner = el('div', 'hud-banner', rootEl);
@@ -190,11 +260,13 @@
       '<b>LMB</b> fire &middot; <b>RMB</b> aim &middot; <b>R</b> reload &middot; <b>1-3</b> weapon &middot; <b>Q</b> gadget &middot; <b>G</b> switch gadget &middot; ' +
       '<b>hold E</b> administer antidote<br>' +
       '<b>Tab</b> next local player &middot; <b>L</b> pass leadership &middot; <b>M</b> Map &middot; <b>B</b> Defense (leader) &middot; ' +
-      '<b>F</b> interact / take loot &middot; <b>P</b> mark POI &middot; <b>I</b> inventory + crafting &middot; <b>Esc</b> menu (save / load)';
+      '<b>F</b> interact: loot / search POI / stockpile &middot; <b>P</b> mark POI &middot; <b>I</b> inventory + crafting &middot; <b>Esc</b> menu (save / load)<br>' +
+      '<b>Map (M)</b>: leader <b>1-3</b> beacon / stockpile / marker &middot; <b>click</b> place &middot; <b>X</b> remove &middot; <b>P</b> ping cursor &middot; <b>RMB drag</b> pan &middot; <b>wheel</b> zoom';
     var lastRoster = '';
     var lastStatus = '';
     var combat = createCombat(rootEl);
     var base = createBase(rootEl);
+    var zones = createZones(rootEl);
 
     // view = { pointerLocked, canLock } from app.js (view-side state, not engine state).
     function update(vm, view) {
@@ -209,6 +281,7 @@
       crosshair.style.display = field && a.view !== 'third' ? 'block' : 'none';
       combat.update(vm.combat, field, crosshair);
       base.update(vm.base, field, !!v.panelOpen);
+      zones.update(vm.zones, vm.map, field, !!v.panelOpen);
       lockHint.style.display = field && v.canLock && !v.pointerLocked ? 'block' : 'none';
       var statusHtml = (a ? '<span class="tag mode-' + a.mode + '">' + MODE_LABEL[a.mode] + '</span>' +
         (field ? ' <span class="tag view">' + (a.view === 'third' ? '3RD PERSON' : '1ST PERSON') + '</span>' : '') +
