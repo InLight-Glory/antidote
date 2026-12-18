@@ -1,6 +1,6 @@
 # antidote
 
-**Project: antidote2.** Status: FPR overhaul, stage S8 / milestone M8 **BUILT** (S0-S7 / M0-M7 before it).
+**Project: antidote2.** Status: FPR overhaul, stage S9 / milestone M9 **BUILT** (S0-S8 / M0-M8 before it).
 ANTIDOTE is being rebuilt in this folder as a First-Person Restorer (FPR). The
 current playable entry (`index.html`) is the first-person restore loop on the new
 pure, deterministic, multiplayer-ready engine. The previous antidote2 FPS
@@ -146,7 +146,17 @@ Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.m
 - Short **tutorial** tip rail (skippable with **X**); Hardcore starts with tips skipped.
 - Crafts: **Charm of Hope** and **Headlamp**. Boss kill grants XP. Map labels show hive status;
   HUD has a boss bar and a dormant/ready hive prompt.
-- 7 more tests (T72-T78). Full suite is T01-T78.
+- 7 more tests (T72-T78). Full suite was T01-T78 before M9.
+
+## FPR M9 - what is built (Couch co-op)
+
+- **Layouts** FULL / H2 / V2 / TOP1_BOTTOM* / QUAD (leader Esc menu). Auto-bumps when seats join.
+- **Leader Focus**: leader Map/Defense takes the top pane; restores on return to Field.
+- **Fullscreen Defense** (couch/solo, everyone safe): freezes other locals (suspended + invuln);
+  3 s grace on exit; ends on unsafe / wall breach / leader exit. LAN never.
+- **Gamepads**: pure padmap + connector poll; press **A** to claim a free seat (P2+). P1 stays KB+M.
+- Multi-viewport Three.js scissor + HUD pane chrome. Mid-session `joinLocal` / `leaveLocal`.
+- 7 more tests (T79-T85). Full suite is T01-T85.
 
 ## Run tests (Node 18+, no npm install)
 
@@ -154,7 +164,7 @@ Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.m
 node tools/sync-data.js            # regenerate data/*.json.js mirrors + data/_hash.json.js
 node tools/sync-data.js --check    # fails if mirrors are stale
 node tools/make-golden-rng.js      # only when intentionally changing the RNG
-node tests/run.js                  # T01-T78, must be ALL PASS
+node tests/run.js                  # T01-T85, must be ALL PASS
 node tests/run.js T12              # run tests whose name contains "T12"
 ```
 

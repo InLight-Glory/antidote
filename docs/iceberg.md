@@ -1,6 +1,6 @@
 # ANTIDOTE - Iceberg (architecture L1-L4)
 
-Project: **antidote2**. Status: **S8 / M8 BUILT** (2026-12-18). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
+Project: **antidote2**. Status: **S9 / M9 BUILT** (2026-12-18). Previous antidote2 FPS build: `archive/fps_v1_2026-12-17/` (Three.js FPS/RTS sandbox, `index.php`).
 Rules: `docs/STANDARDS.md`. Stages: `docs/STAGES.md`. Design summary: `docs/ANTIDOTE_OVERHAUL_SUMMARY.md`.
 
 ---
@@ -971,21 +971,53 @@ dormant hive prompt, Hardcore HUD tag; zero script console errors.
 - Prestige / hardcore leaderboards. Multi-boss roster / spitter. Zone regression on outpost fall.
 - Voiced tutorial. Full art/audio pass.
 
-## L4 - M9 plan (Couch co-op)
+## L4 - M9 as-built (Couch co-op)
 
-Goal: shared-screen co-op — leader/permissions UI, gamepads, per-pane cameras/HUDs, layouts,
-Leader Focus, fullscreen Defense. Gate after M8 RC polish is accepted.
+Goal met: layouts, Leader Focus, fullscreen Defense (suspend + 3 s grace), pure padmap +
+gamepad connector, mid-session join/leave, multi-viewport scissor + pane chrome. Deferred:
+rebind UI, QUAD mini-map tile, pad aim-assist, per-pane Map pan, LAN (M10).
+
+### Engines / data
+
+- `src/engine/session/couch.js` — layout/panes, Leader Focus, fullscreen suspend/grace, paneRects.
+- `src/engine/session/padmap.js` — pure Gamepad → intent/actions (no DOM).
+- `balance.couch` layouts + graceSec; auto-bump layout when seat count exceeds pane count.
+
+### Commands / events
+
+`setLayout`, `setLeaderFocus`, `setTopShare`, `assignPane`, `setFullscreenDefense`.
+Events: `layout_changed`, `leader_focus*`, `pane_assigned`, `fullscreen_defense`,
+`player_suspended`, `grace_started`.
+
+### Connector / view
+
+Esc menu layout picker + Leader Focus + Fullscreen Defense; gamepad poll (A claims seat);
+HUD pane chrome / SUSPENDED tags; Three.js scissor multi-viewport when layout ≠ FULL.
+
+### Tests (`tests/engine/m9.test.js`)
+
+T79–T85. **85/85 tests pass** (T01–T85).
+
+### Known M9 gaps
+
+- Per-pane Map/Defense pan for non-active seats. Pad rebind / aim assist. QUAD mini-map tile.
+- Full LAN co-op is M10.
+
+## L4 - M10 plan (LAN co-op)
+
+Goal: HOST_LAN.bat, headless Node server, WebSocket NetTransport, handshake (data hash),
+prediction/interpolation, lobby, reconnect. Gate after M9 couch RC is accepted.
 
 ### Scope (ship) vs stretch (defer)
 
-| Ship in M9 | Defer |
-|------------|-------|
-| 2–4 local seats; join/leave; leader handoff UI | Full LAN (M10) |
-| Gamepad binding + focus rings | Custom rebind UI polish |
-| Split / shared layouts; per-pane HUD/camera | Net prediction |
-| Leader Focus + fullscreen Defense from any seat | Cross-play |
+| Ship in M10 | Defer |
+|-------------|-------|
+| Zero-dep Node host serving files + WS | UPnP / relay |
+| NetTransport parity with LocalTransport | Cross-play / matchmaking |
+| Data-hash handshake; lobby join/leave | Dedicated server farms |
+| Client prediction of own movement; remote interp | Full rewind rollback |
 
-### Tests T79+
+### Tests T86+
 
-Seat join/leave — leader handoff — gamepad cmds — layout + focus — Defense fullscreen — migrate/replay.
-Gate: sync-data, ALL PASS, browser smoke (multi-seat).
+Transport parity — handshake reject — lobby join — prediction determinism — reconnect —
+migrate/replay. Gate: sync-data, ALL PASS, two-browser smoke.
