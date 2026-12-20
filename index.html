@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ANTIDOTE - FPR M9 couch co-op</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="src/view/ui/harness.css">
+  <!-- Optional: without it the harness falls back to a canvas-2D top-down view. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="ui"></div>
+
+  <!-- Order must match src/manifest.json (test T15). -->
+  <!-- data -->
+  <script src="data/balance.json.js"></script>
+  <script src="data/items.json.js"></script>
+  <script src="data/perks.json.js"></script>
+  <script src="data/recipes.json.js"></script>
+  <script src="data/rpg.json.js"></script>
+  <script src="data/tutorial.json.js"></script>
+  <script src="data/_hash.json.js"></script>
+  <!-- engine -->
+  <script src="src/engine/core/rng.js"></script>
+  <script src="src/engine/core/events.js"></script>
+  <script src="src/engine/core/ids.js"></script>
+  <script src="src/engine/core/data.js"></script>
+  <script src="src/engine/core/clock.js"></script>
+  <script src="src/engine/core/commands.js"></script>
+  <script src="src/engine/session/players.js"></script>
+  <script src="src/engine/session/permissions.js"></script>
+  <script src="src/engine/session/tutorial.js"></script>
+  <script src="src/engine/session/padmap.js"></script>
+  <script src="src/engine/session/couch.js"></script>
+  <script src="src/engine/session/commandset.js"></script>
+  <script src="src/engine/world/chunks.js"></script>
+  <script src="src/engine/world/collision.js"></script>
+  <script src="src/engine/world/weather.js"></script>
+  <script src="src/engine/combat/combat.js"></script>
+  <script src="src/engine/combat/noise.js"></script>
+  <script src="src/engine/combat/senses.js"></script>
+  <script src="src/engine/combat/weapons.js"></script>
+  <script src="src/engine/combat/hosts.js"></script>
+  <script src="src/engine/combat/swarm.js"></script>
+  <script src="src/engine/combat/restore.js"></script>
+  <script src="src/engine/base/outpost.js"></script>
+  <script src="src/engine/base/inventory.js"></script>
+  <script src="src/engine/base/craft.js"></script>
+  <script src="src/engine/base/appeal.js"></script>
+  <script src="src/engine/base/survivors.js"></script>
+  <script src="src/engine/base/orders.js"></script>
+  <script src="src/engine/base/base.js"></script>
+  <script src="src/engine/world/zones.js"></script>
+  <script src="src/engine/world/beacon.js"></script>
+  <script src="src/engine/world/build.js"></script>
+  <script src="src/engine/world/poi.js"></script>
+  <script src="src/engine/world/defense.js"></script>
+  <script src="src/engine/base/raid.js"></script>
+  <script src="src/engine/rpg/rpg.js"></script>
+  <script src="src/engine/world/hive.js"></script>
+  <script src="src/engine/core/host.js"></script>
+  <!-- net -->
+  <script src="src/net/LocalTransport.js"></script>
+  <!-- connector -->
+  <script src="src/connector/dataConnector.js"></script>
+  <script src="src/connector/sessionConnector.js"></script>
+  <script src="src/connector/input.js"></script>
+  <script src="src/connector/gamepadConnector.js"></script>
+  <script src="src/connector/worldConnector.js"></script>
+  <script src="src/connector/hudConnector.js"></script>
+  <script src="src/connector/mapConnector.js"></script>
+  <script src="src/connector/defenseConnector.js"></script>
+  <script src="src/connector/saveConnector.js"></script>
+  <!-- view -->
+  <script src="src/view/render/cameraRig.js"></script>
+  <script src="src/view/render/weatherFx.js"></script>
+  <script src="src/view/render/actors.js"></script>
+  <script src="src/view/render/mapLayer.js"></script>
+  <script src="src/view/render/renderer.js"></script>
+  <script src="src/view/ui/hud.js"></script>
+  <script src="src/view/ui/panels.js"></script>
+  <script src="src/view/ui/title.js"></script>
+  <!-- boot -->
+  <script src="src/connector/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "Antidote FPR",
+  "install": "node -v && node tools/sync-data.js --check && node tests/run.js",
+  "terminals": [
+    {
+      "name": "game-server",
+      "command": "python3 -m http.server 8777 --bind 0.0.0.0",
+      "description": "Static server for FPR M0 harness. Open http://localhost:8777/"
+    }
+  ],
+  "ports": [
+    {
+      "name": "game",
+      "port": 8777
+    }
+  ]
+}

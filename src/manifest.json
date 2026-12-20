@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "note": "Load order for classic <script> tags. index.html must list every group in 'order', in sequence (test T15). Node tools load data+engine+net only.",
+  "order": ["data", "engine", "net", "connector", "view", "boot"],
+  "data": [
+    "data/balance.json.js",
+    "data/items.json.js",
+    "data/perks.json.js",
+    "data/recipes.json.js",
+    "data/rpg.json.js",
+    "data/tutorial.json.js",
+    "data/_hash.json.js"
+  ],
+  "engine": [
+    "src/engine/core/rng.js",
+    "src/engine/core/events.js",
+    "src/engine/core/ids.js",
+    "src/engine/core/data.js",
+    "src/engine/core/clock.js",
+    "src/engine/core/commands.js",
+    "src/engine/session/players.js",
+    "src/engine/session/permissions.js",
+    "src/engine/session/tutorial.js",
+    "src/engine/session/padmap.js",
+    "src/engine/session/couch.js",
+    "src/engine/session/commandset.js",
+    "src/engine/world/chunks.js",
+    "src/engine/world/collision.js",
+    "src/engine/world/weather.js",
+    "src/engine/combat/combat.js",
+    "src/engine/combat/noise.js",
+    "src/engine/combat/senses.js",
+    "src/engine/combat/weapons.js",
+    "src/engine/combat/hosts.js",
+    "src/engine/combat/swarm.js",
+    "src/engine/combat/restore.js",
+    "src/engine/base/outpost.js",
+    "src/engine/base/inventory.js",
+    "src/engine/base/craft.js",
+    "src/engine/base/appeal.js",
+    "src/engine/base/survivors.js",
+    "src/engine/base/orders.js",
+    "src/engine/base/base.js",
+    "src/engine/world/zones.js",
+    "src/engine/world/beacon.js",
+    "src/engine/world/build.js",
+    "src/engine/world/poi.js",
+    "src/engine/world/defense.js",
+    "src/engine/base/raid.js",
+    "src/engine/rpg/rpg.js",
+    "src/engine/world/hive.js",
+    "src/engine/core/host.js"
+  ],
+  "net": [
+    "src/net/LocalTransport.js"
+  ],
+  "connector": [
+    "src/connector/dataConnector.js",
+    "src/connector/sessionConnector.js",
+    "src/connector/input.js",
+    "src/connector/gamepadConnector.js",
+    "src/connector/worldConnector.js",
+    "src/connector/hudConnector.js",
+    "src/connector/mapConnector.js",
+    "src/connector/defenseConnector.js",
+    "src/connector/saveConnector.js"
+  ],
+  "view": [
+    "src/view/render/cameraRig.js",
+    "src/view/render/weatherFx.js",
+    "src/view/render/actors.js",
+    "src/view/render/mapLayer.js",
+    "src/view/render/renderer.js",
+    "src/view/ui/hud.js",
+    "src/view/ui/panels.js",
+    "src/view/ui/title.js"
+  ],
+  "boot": [
+    "src/connector/app.js"
+  ]
+}

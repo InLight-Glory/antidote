@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "perks": {
+    "steady_hands": { "name": "Steady Hands", "desc": "Less aim sway.", "behavior": "aim_sway_mult", "value": 0.8 },
+    "light_step": { "name": "Light Step", "desc": "Quieter footsteps.", "behavior": "noise_mult", "value": 0.85 },
+    "field_medic": { "name": "Field Medic", "desc": "Faster antidote administration.", "behavior": "cure_time_mult", "value": 0.85 },
+    "scavenger": { "name": "Scavenger", "desc": "Extra loot rolls.", "behavior": "loot_roll_bonus", "value": 1 },
+    "night_owl": { "name": "Night Owl", "desc": "See further at night.", "behavior": "night_sight_mult", "value": 1.2 }
+  },
+  "byKind": {
+    "drifter": ["scavenger", "light_step", "field_medic"],
+    "howler": ["light_step", "field_medic"],
+    "brute": ["field_medic", "scavenger"]
+  }
+}
