@@ -2,7 +2,7 @@
 setlocal EnableExtensions
 title ANTIDOTE local server
 
-rem Serve the repo root (parent of this .start folder) on 8777.
+rem Serve the repo root (parent of this .start folder).
 cd /d "%~dp0.."
 if not exist "index.html" (
   echo Could not find index.html in "%CD%"
@@ -10,9 +10,6 @@ if not exist "index.html" (
   pause
   exit /b 1
 )
-
-set "PORT=8777"
-set "URL=http://127.0.0.1:%PORT%/"
 
 where py >nul 2>&1
 if %ERRORLEVEL%==0 (
@@ -36,16 +33,10 @@ pause
 exit /b 1
 
 :found
-echo Starting ANTIDOTE at %URL%
-echo Serving "%CD%" with %PY%
-echo Close this window to stop the server.
-echo.
-
-start "" "%URL%"
-%PY% -m http.server %PORT% --bind 127.0.0.1
+%PY% "%~dp0start_server.py"
 if errorlevel 1 (
   echo.
-  echo Server failed. Port %PORT% may already be in use.
+  echo Server failed.
   pause
   exit /b 1
 )
