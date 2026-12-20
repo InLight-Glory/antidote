@@ -13,6 +13,7 @@ That line is the **tranq dart tracer**. It is a hitscan debug-style shot marker,
 - `weapons.fireGun` casts from the player's eye (`eyeOf`: player position + eye height).
 - `weapons.tracer` stores the segment from that eye, dropped 0.15 m, to the impact point.
 - `actors.drawTracers` draws the segment as a cyan line (`dart`) or a green line (`purge`).
+- The line stays up for `tracerSec` (0.25 s) and is also drawn on the Map as a short stroke.
 - The first-person gun is a separate camera-attached mesh on the lower right. The tracer does not start at that muzzle, so in first person the line reads as coming out of the player's centre / screen centre.
 
 Hit detection follows the eye ray. The line is only the picture of that ray. If the line and the hit disagree, the picture is wrong; if a shot hits through a tree, the ray is wrong.
@@ -50,11 +51,14 @@ Hosts, swarm, and the three guns are also procedural low-poly meshes. The player
 Do these in the view unless a check below shows the hit ray itself is wrong. Engine shot rules stay hitscan from the eye unless a later design says otherwise.
 
 1. **Tracer origin.** Draw the tracer from the viewmodel muzzle (or from a point just in front of the camera, offset toward the gun) to the same impact point the ray already computed. Keep the engine impact point. First person and third person both need a start that matches the weapon, not the capsule centre.
-2. **Tracer read.** Keep dart cyan and purge green, but make the line short-lived and thinner, or replace it with a small dart / canister mesh. A full-screen line from the eye is what made the shot look broken.
-3. **Inventory icons.** Replace `abbr()` cell text with a small icon or a short item glyph per `item.id`. Keep quantity. Keep the full name on hover. Resolve the `CO` collision.
-4. **Player model.** Replace the capsule + spheres with a low-poly person that matches host scale: head, torso, legs, facing nose, seat colour. Keep the leader crown or replace it with a clearer leader mark. Hide the local body in first person, same as now.
-5. **Loot crate.** Replace the plain yellow box with a readable crate (lid, bands) so it is not confused with the player colour.
-6. **Held weapon in third person.** Other seats and the local third-person view should show the current weapon in hand. Right now the gun exists only as the first-person viewmodel.
+2. **Tracer read.** Keep dart cyan and purge green. The line already lasts 0.25 s. Make it thinner, or replace it with a small dart / canister mesh, once the start point is the muzzle. A full-length line from the eye is what made the shot look broken.
+3. **Turret shot.** Defense turrets already fire (`turret_shot`) and have no visible shot. Draw a short dart or purge line from the turret to the target.
+4. **Flare throw.** The flare appears at the landing point along yaw, shortened by walls. Pitch is ignored. Show the throw, and decide whether look pitch should change the landing point.
+5. **Lure.** `Lure` exists as an item and as a legal gadget id, and `useGadget` accepts only flare and stim. The keyboard cycle is flare and stim. Either make lure usable or keep it out of every gadget control.
+6. **Inventory icons.** Replace `abbr()` cell text with a small icon or a short item glyph per `item.id`. Keep quantity. Keep the full name on hover. Resolve the `CO` collision.
+7. **Player model.** Replace the capsule + spheres with a low-poly person that matches host scale: head, torso, legs, facing nose, seat colour. Keep the leader crown or replace it with a clearer leader mark. Hide the local body in first person, same as now.
+8. **Loot crate.** Replace the plain yellow box with a readable crate (lid, bands) so it is not confused with the player colour.
+9. **Held weapon in third person.** Other seats and the local third-person view should show the current weapon in hand. Right now the gun exists only as the first-person viewmodel.
 
 ## Shot checks
 
@@ -64,9 +68,9 @@ Run these in Field, first person and third person, standing still and while turn
 
 - [ ] Line or dart leaves the gun, not the middle of the capsule or the crosshair alone.
 - [ ] Shot follows look direction, including pitch up and down.
-- [ ] Hit on a host stuns; a miss still shows the tracer ending in air or on a solid.
+- [ ] A drifter or howler stuns on one dart. A brute stuns on two body darts. A miss still shows the tracer ending in air or on a solid.
 - [ ] Tree, rock, nest, and POI wall stop the shot. The tracer ends on that surface.
-- [ ] Head hit and body hit are distinguishable if the current rules still treat them differently.
+- [ ] A head hit adds more stun progress than a body hit (`tranqHeadMul`). The shot picture can stay the same; the restore result should differ.
 - [ ] Empty magazine does not draw a shot; it reloads or reports no ammo.
 - [ ] Aim (RMB) uses the same origin and direction as hip fire.
 - [ ] Crouch lowers the origin with the eye, and the tracer still leaves the gun.
@@ -87,9 +91,10 @@ Run these in Field, first person and third person, standing still and while turn
 
 ### Gadgets and other shots
 
-- [ ] Flare leaves from in front of the player and lands along look direction, shortened by walls.
+- [ ] Flare appears along facing, shortened by walls, and does not draw a gun tracer. Record whether pitch should change the landing point.
 - [ ] Stim and antidote do not draw a gun tracer.
-- [ ] Defense turrets, if they show a shot, start at the turret and end on the swarm unit.
+- [ ] Lure either places a lure or stays out of the gadget controls. Using it must not fail with no message. Today `Q` on lure returns `not_available`.
+- [ ] Defense turret shots start at the turret and end on the swarm unit. Today the engine fires and the view draws no turret shot.
 - [ ] Broodmother and swarm melee do not draw a player gun tracer.
 - [ ] Couch: P2's shot is drawn from P2, not from P1's camera.
 
@@ -98,7 +103,7 @@ Run these in Field, first person and third person, standing still and while turn
 - [ ] First person: local body hidden, gun visible, tracer readable.
 - [ ] Third person: local body visible, shot still starts at the weapon.
 - [ ] Split-screen: each pane draws that pane's shots.
-- [ ] Map and Defense do not leave a stuck tracer on screen.
+- [ ] Map shows the tracer as a short stroke for the same 0.25 s, then clears it. Defense does not leave a stuck tracer.
 
 ## Model checks
 
@@ -109,7 +114,7 @@ Walk the Haven and one infested zone in third person. Every listed thing should 
 - [ ] Local player is a person, not a capsule, and faces look direction.
 - [ ] Other local seats use their seat colour and stay distinguishable at a glance.
 - [ ] Leader mark is visible and does not look like a loot pickup.
-- [ ] Drifter, Howler, and Brute are different silhouettes. Brute is larger.
+- [ ] Drifter, Howler, and Brute share one body today and differ by colour and scale. Brute is larger. After a model pass they should be distinguishable by silhouette as well.
 - [ ] Stunned host reads cyan; restored host reads warm; lost host reads grey.
 - [ ] Skitter, guard, and Broodmother are distinct. Broodmother is clearly the boss.
 - [ ] First-person gun matches the selected weapon: tranq, baton, purge.
