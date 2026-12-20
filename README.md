@@ -170,6 +170,8 @@ node tests/run.js T12              # run tests whose name contains "T12"
 
 ## Play the harness
 
+Windows: double-click [`.start/start-server.bat`](.start/start-server.bat). It serves the repo on port 8777 and opens the browser. Close that window to stop the server.
+
 ```bash
 python3 -m http.server 8777
 # open http://localhost:8777/   (or double-click index.html: file:// also works)
