@@ -9,7 +9,8 @@ sandbox (`index.php` and its root files) is archived byte-identical in
 are still in place but nothing new depends on them.
 
 Docs: [`docs/STAGES.md`](docs/STAGES.md) (S0-S10 roadmap) · [`docs/iceberg.md`](docs/iceberg.md) (architecture L1-L4) ·
-[`docs/STANDARDS.md`](docs/STANDARDS.md) (rules) · [`docs/ANTIDOTE_OVERHAUL_SUMMARY.md`](docs/ANTIDOTE_OVERHAUL_SUMMARY.md) (design).
+[`docs/STANDARDS.md`](docs/STANDARDS.md) (rules) · [`docs/ANTIDOTE_OVERHAUL_SUMMARY.md`](docs/ANTIDOTE_OVERHAUL_SUMMARY.md) (design) ·
+[`docs/VISUAL_CHECKS.md`](docs/VISUAL_CHECKS.md) (shot and model checks).
 Legacy guides for the archived sandbox: [`aiPlan.md`](aiPlan.md), [`aiPlanLoop.md`](aiPlanLoop.md).
 
 ## FPR M0 - what is built
