@@ -52,6 +52,25 @@ function getInteractionRange() {
     return window.INTERACTION_RANGE || 5;
 }
 
+/** Nearest wood pile within interaction range (raycast often hits ground first). */
+function findNearestWoodInInteractionRange() {
+    if (!controls || !window.objects) return null;
+    const playerPos = controls.getObject().position;
+    const maxRange = getInteractionRange();
+    let nearest = null;
+    let nearestDist = maxRange;
+    for (const obj of window.objects) {
+        const ud = obj.userData;
+        if (!ud || !ud.isResource || ud.type !== 'wood') continue;
+        const dist = Math.hypot(playerPos.x - obj.position.x, playerPos.z - obj.position.z);
+        if (dist <= nearestDist) {
+            nearestDist = dist;
+            nearest = obj;
+        }
+    }
+    return nearest;
+}
+
 function resolveTargetFromHit(hitObject) {
     if (window.InteractionModal && window.InteractionModal.resolveInteractable) {
         return window.InteractionModal.resolveInteractable(hitObject);
@@ -119,23 +138,28 @@ function performShootOnReticle() {
     for (const hit of intersects) {
         const resolved = resolveTargetFromHit(hit.object);
         if (resolved) {
-            if (!inRange(resolved.object, resolved.range)) return;
+            if (!inRange(resolved.object, resolved.range)) continue;
             if (resolved.kind === 'blueprint' || resolved.kind === 'building') return;
             if (performPrimaryActionOnTarget(resolved)) return;
         }
 
         const hitObject = hit.object;
         if (hitObject.userData && hitObject.userData.isDarkGrey) {
-            if (!inRange(hitObject, getGatherRange())) return;
+            if (!inRange(hitObject, getGatherRange())) continue;
             if (window.darkGreyTakeDamage) window.darkGreyTakeDamage(hitObject, window.SHOOT_DAMAGE || 25);
             return;
         }
         if (hitObject.userData && hitObject.userData.isBoulder) {
-            if (!inRange(hitObject, getGatherRange())) return;
+            if (!inRange(hitObject, getGatherRange())) continue;
             if (window.Boulders) window.Boulders.damageBoulder(hitObject);
             return;
         }
-        if (hitObject.userData && hitObject.userData.isResource) return;
+        if (hitObject.userData && hitObject.userData.isResource) {
+            if (hitObject.userData.type === 'wood' && inRange(hitObject, getInteractionRange())) {
+                pickupResource(hitObject);
+            }
+            return;
+        }
 
         if (!inRange(hitObject, getGatherRange())) continue;
 
@@ -233,10 +257,14 @@ function initPlayer(_camera, _scene) {
                         if (performPrimaryActionOnTarget(resolved)) return;
                         if (resolved.kind === 'blueprint') return;
                     }
-                    if (resolved && !inRange(resolved.object, resolved.range)) return;
+                    if (resolved && !inRange(resolved.object, resolved.range)) continue;
                 }
 
                 performShootOnReticle();
+                const nearbyWood = findNearestWoodInInteractionRange();
+                if (nearbyWood && inRange(nearbyWood, getInteractionRange())) {
+                    pickupResource(nearbyWood);
+                }
             } else if (event.button === 2) {
                 event.preventDefault();
                 console.log("[PLAYER.JS] Right MOUSE DOWN detected.");
