@@ -1,0 +1,10 @@
+{
+  "name": "antidote",
+  "private": true,
+  "scripts": {
+    "test:boot": "node scripts/boot-test.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}
