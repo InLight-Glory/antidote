@@ -134,15 +134,27 @@
     return { kind: r.kind, id: r.unit.id, unitKind: r.unit.kind, fsm: r.unit.fsm, dist: r.t, head: r.head, inRange: r.t <= weaponRange(state, p) };
   }
 
-  function tracer(state, kind, o, d, t, hit) {
+  function pushTracer(state, kind, from, to, hit, by) {
     var list = state.combat.projectiles;
     list.push({
-      kind: kind, hit: hit,
-      x0: o.x, y0: o.y - 0.15, z0: o.z,
-      x1: o.x + d.x * t, y1: o.y + d.y * t, z1: o.z + d.z * t,
+      kind: kind, hit: !!hit, by: by || null,
+      x0: from.x, y0: from.y, z0: from.z,
+      x1: to.x, y1: to.y, z1: to.z,
       untilTick: state.tick + Math.round(C().tracerSec * state.hz)
     });
     if (list.length > MAX_TRACERS) list.shift();
+  }
+
+  // Engine segment stays on the eye ray. The view moves the drawn start to the weapon.
+  function tracer(state, kind, o, d, t, hit, by) {
+    pushTracer(state, kind,
+      { x: o.x, y: o.y - 0.15, z: o.z },
+      { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t },
+      hit, by);
+  }
+
+  function noteShot(state, kind, from, to, by) {
+    pushTracer(state, kind, from, to, true, by);
   }
 
   function startReload(state, p, events) {
@@ -181,7 +193,7 @@
     var range = weaponRange(state, p);
     if (p.weapon === 'tranq') {
       var r = trace(state, o, d, range, hostCands(state));
-      tracer(state, 'dart', o, d, r.impactT, !!r.unit);
+      tracer(state, 'dart', o, d, r.impactT, !!r.unit, p.id);
       A.combat.noise.emit(state, { x: p.x, z: p.z, r: nz.tranq, kind: 'tranq', by: p.id });
       var effect = r.unit ? A.combat.hosts.tranqHit(state, r.unit, r.head, p, events) : null;
       events.push({ type: 'shot', playerId: p.id, weapon: 'tranq', targetId: r.unit ? r.unit.id : null, head: r.head, effect: effect });
@@ -189,7 +201,7 @@
     }
     // Purge: hosts are invisible to it; direct hit + splash on the swarm only.
     var pr = trace(state, o, d, range, swarmCands(state));
-    tracer(state, 'purge', o, d, pr.impactT, !!pr.unit);
+    tracer(state, 'purge', o, d, pr.impactT, !!pr.unit, p.id);
     A.combat.noise.emit(state, { x: p.x, z: p.z, r: nz.purge, kind: 'purge', by: p.id });
     var ix = o.x + d.x * pr.impactT, iz = o.z + d.z * pr.impactT;
     var sw = state.combat.swarm.slice();
@@ -359,6 +371,7 @@
     WEAPONS: WEAPONS.slice(),
     GADGETS: GADGETS.slice(),
     eyeOf: eyeOf,
+    noteShot: noteShot,
     aimDir: aimDir,
     rayCylinder: rayCylinder,
     trace: trace,

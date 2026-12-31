@@ -206,8 +206,16 @@ test('T53 turrets damage swarm only; flare tower / mine affect swarm', () => {
   // Pin the unit so it stays in range while the turret fires.
   u.fsm = 'idle';
   const hp0 = u.hp;
+  let turretLine = null;
+  for (let i = 0; i < Math.round(DF.kinds.dart_turret.cd * HZ) + 8; i++) {
+    h.step();
+    turretLine = st.combat.projectiles.filter((p) => p.by === turret.id).pop() || turretLine;
+    if (turretLine) break;
+  }
   run(h, Math.round(DF.kinds.dart_turret.cd * HZ) + 8);
   assert.ok(u.hp < hp0 || u.hp === 0, 'turret damaged swarm');
+  assert.ok(turretLine && turretLine.kind === 'dart', 'dart turret records a shot line');
+  assert.ok(Math.hypot(turretLine.x0 - turret.x, turretLine.z0 - turret.z) < 0.01, 'turret shot starts at the turret');
 
   const pSpot = findDefSpot(A, st, 'purge_turret', -20, 0);
   send(id, 'setMode', { mode: 'defense' });

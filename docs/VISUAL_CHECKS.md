@@ -1,64 +1,22 @@
 # Visual and shot checks
 
-Playtest notes from the S9 harness. This file records what the current build actually draws, what looks wrong, and the checks to run after any shot or model change.
+Playtest notes for the FPR harness. Use this list after any shot or model change.
 
-The cyan line, the two-letter inventory labels, and the yellow capsule are current harness behaviour. They are placeholders from the walking-sim / restore stages, not finished art.
+## What shipped
 
-## What the screenshots show
+- Hitscan still starts at the eye. The drawn shot is a short cyan dart beam or green purge beam that starts at the weapon and ends on the same impact point.
+- Defense turrets record the same kind of beam, from the turret to the swarm unit.
+- Inventory cells show an icon per item id. Quantity stays in the corner. The full name stays on hover. `Components` and `Charm of Hope` no longer share a label.
+- The player is a low-poly person with seat-coloured clothes, dark legs, a round head, and the current weapon in hand. The leader mark is a thin gold ring. The local body stays hidden in first person.
+- Loot is a brown crate with a lighter lid and a dark band.
+- Howlers have a paired crest. Brutes have a broader chest. Both still share the host body.
 
-### Cyan line from the middle of the view
+## Still open
 
-That line is the **tranq dart tracer**. It is a hitscan debug-style shot marker, not a physical dart leaving the gun.
-
-- `weapons.fireGun` casts from the player's eye (`eyeOf`: player position + eye height).
-- `weapons.tracer` stores the segment from that eye, dropped 0.15 m, to the impact point.
-- `actors.drawTracers` draws the segment as a cyan line (`dart`) or a green line (`purge`).
-- The line stays up for `tracerSec` (0.25 s) and is also drawn on the Map as a short stroke.
-- The first-person gun is a separate camera-attached mesh on the lower right. The tracer does not start at that muzzle, so in first person the line reads as coming out of the player's centre / screen centre.
-
-Hit detection follows the eye ray. The line is only the picture of that ray. If the line and the hit disagree, the picture is wrong; if a shot hits through a tree, the ray is wrong.
-
-Purge shots use the same origin. The baton does not draw a tracer; it swings in a frontal arc.
-
-### Inventory labels such as WB, SC, WO
-
-Those are **two-letter abbreviations**, not icons.
-
-`panels.abbr` builds them from the item name:
-
-- two or more words: first letter of the first two words (`Work Boots` → `WB`, `Tranq Dart` → `TD`)
-- one word: first two letters (`Scrap` → `SC`, `Wood` → `WO`, `Metal` → `ME`)
-
-The full name is only on the cell tooltip. The kit list on the left uses full names. This was a quick grid label for the M3 inventory harness.
-
-Known collisions to watch: `Charm of Hope` → `CO`, which is also `Components`.
-
-### Yellow capsule, gold cone, yellow box
-
-Yes. Those are **placeholder primitives**, the same family as the early capsule harness.
-
-| What you see | What it is | Where |
-|---|---|---|
-| Yellow capsule with a dark nose | Local player avatar. Colour is the seat colour (`#f2c94c` for P1) | `renderer.avatar` |
-| Gold cone above the capsule | Leader crown | `renderer.avatar` |
-| Yellow box on the ground | Loot crate | `renderer.addChunk` loot mesh |
-| Cone / cylinder trees, faceted rocks | Procedural low-poly world props | `renderer.tree` / `renderer.rock` |
-
-Hosts, swarm, and the three guns are also procedural low-poly meshes. The player body is the one that still looks like a building-example capsule. In first person the local avatar is hidden; the third screenshot is third person, so the capsule is visible.
-
-## Fixes to make
-
-Do these in the view unless a check below shows the hit ray itself is wrong. Engine shot rules stay hitscan from the eye unless a later design says otherwise.
-
-1. **Tracer origin.** Draw the tracer from the viewmodel muzzle (or from a point just in front of the camera, offset toward the gun) to the same impact point the ray already computed. Keep the engine impact point. First person and third person both need a start that matches the weapon, not the capsule centre.
-2. **Tracer read.** Keep dart cyan and purge green. The line already lasts 0.25 s. Make it thinner, or replace it with a small dart / canister mesh, once the start point is the muzzle. A full-length line from the eye is what made the shot look broken.
-3. **Turret shot.** Defense turrets already fire (`turret_shot`) and have no visible shot. Draw a short dart or purge line from the turret to the target.
-4. **Flare throw.** The flare appears at the landing point along yaw, shortened by walls. Pitch is ignored. Show the throw, and decide whether look pitch should change the landing point.
-5. **Lure.** `Lure` exists as an item and as a legal gadget id, and `useGadget` accepts only flare and stim. The keyboard cycle is flare and stim. Either make lure usable or keep it out of every gadget control.
-6. **Inventory icons.** Replace `abbr()` cell text with a small icon or a short item glyph per `item.id`. Keep quantity. Keep the full name on hover. Resolve the `CO` collision.
-7. **Player model.** Replace the capsule + spheres with a low-poly person that matches host scale: head, torso, legs, facing nose, seat colour. Keep the leader crown or replace it with a clearer leader mark. Hide the local body in first person, same as now.
-8. **Loot crate.** Replace the plain yellow box with a readable crate (lid, bands) so it is not confused with the player colour.
-9. **Held weapon in third person.** Other seats and the local third-person view should show the current weapon in hand. Right now the gun exists only as the first-person viewmodel.
+1. **Flare throw.** The flare appears at the landing point along yaw, shortened by walls. Pitch is ignored. Show the throw, and decide whether look pitch should change the landing point.
+2. **Lure.** `Lure` exists as an item and as a legal gadget id, and `useGadget` accepts only flare and stim. The keyboard cycle is flare and stim. Either make lure usable or keep it out of every gadget control.
+3. **Turret picture in Defense.** The engine records the turret beam. Confirm it is readable in the Defense camera, including a miss that still damages by range.
+4. **Host silhouettes.** Drifter, Howler, and Brute are easier to tell apart. A later art pass can give each kind its own body.
 
 ## Shot checks
 
@@ -66,7 +24,7 @@ Run these in Field, first person and third person, standing still and while turn
 
 ### Tranq pistol
 
-- [ ] Line or dart leaves the gun, not the middle of the capsule or the crosshair alone.
+- [ ] The cyan beam leaves the gun, not the middle of the view.
 - [ ] Shot follows look direction, including pitch up and down.
 - [ ] A drifter or howler stuns on one dart. A brute stuns on two body darts. A miss still shows the tracer ending in air or on a solid.
 - [ ] Tree, rock, nest, and POI wall stop the shot. The tracer ends on that surface.
@@ -77,7 +35,7 @@ Run these in Field, first person and third person, standing still and while turn
 
 ### Purge launcher
 
-- [ ] Green shot leaves the launcher muzzle.
+- [ ] The green beam leaves the launcher muzzle.
 - [ ] Direct hit damages swarm only. Hosts are not damaged.
 - [ ] Splash damages nearby swarm around the impact point.
 - [ ] Tracer end matches the impact used for splash.
@@ -94,7 +52,7 @@ Run these in Field, first person and third person, standing still and while turn
 - [ ] Flare appears along facing, shortened by walls, and does not draw a gun tracer. Record whether pitch should change the landing point.
 - [ ] Stim and antidote do not draw a gun tracer.
 - [ ] Lure either places a lure or stays out of the gadget controls. Using it must not fail with no message. Today `Q` on lure returns `not_available`.
-- [ ] Defense turret shots start at the turret and end on the swarm unit. Today the engine fires and the view draws no turret shot.
+- [ ] Defense turret shots start at the turret and end on the swarm unit.
 - [ ] Broodmother and swarm melee do not draw a player gun tracer.
 - [ ] Couch: P2's shot is drawn from P2, not from P1's camera.
 
@@ -111,10 +69,10 @@ Walk the Haven and one infested zone in third person. Every listed thing should 
 
 ### People and creatures
 
-- [ ] Local player is a person, not a capsule, and faces look direction.
+- [ ] Local player is a person with a held weapon, and faces look direction.
 - [ ] Other local seats use their seat colour and stay distinguishable at a glance.
 - [ ] Leader mark is visible and does not look like a loot pickup.
-- [ ] Drifter, Howler, and Brute share one body today and differ by colour and scale. Brute is larger. After a model pass they should be distinguishable by silhouette as well.
+- [ ] Drifter, Howler, and Brute are distinguishable. Howler has a crest. Brute is larger and broader.
 - [ ] Stunned host reads cyan; restored host reads warm; lost host reads grey.
 - [ ] Skitter, guard, and Broodmother are distinct. Broodmother is clearly the boss.
 - [ ] First-person gun matches the selected weapon: tranq, baton, purge.
@@ -122,7 +80,7 @@ Walk the Haven and one infested zone in third person. Every listed thing should 
 ### World props
 
 - [ ] Pine and oak read as trees; rocks read as rocks; both match their collision size closely enough to trust cover.
-- [ ] Loot crate is a crate, not a player-coloured cube.
+- [ ] Loot crate is a brown crate with a lid, not a yellow cube.
 - [ ] Nest reads as a nest; cured nest changes look.
 - [ ] Shack, depot, and watchtower match their footprints and have a door state for looted / unlooted.
 - [ ] HQ modules (stash, workshop, infirmary) are labelled and sit on their interaction spots.
@@ -132,9 +90,9 @@ Walk the Haven and one infested zone in third person. Every listed thing should 
 
 ### UI that stands in for models
 
-- [ ] Inventory cells show an icon or unique glyph, plus quantity.
+- [ ] Inventory cells show an icon, plus quantity.
 - [ ] Hover still shows the full item name.
-- [ ] Two different items never share a cell label.
+- [ ] Two different items never share a cell icon.
 - [ ] Kit list, recipes, and character gear use the same names as the cells.
 
 ## How to re-check after a fix

@@ -14,10 +14,30 @@
 
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
-  // Two-letter cell label from the item name ("Tranq Dart" -> "TD", "Scrap" -> "SC").
-  function abbr(name) {
-    var w = String(name).split(/\s+/);
-    return (w.length > 1 ? w[0][0] + w[1][0] : name.slice(0, 2)).toUpperCase();
+  // Inventory icons, keyed by item id so two items never share a cell mark.
+  var ICONS = {
+    scrap: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#d7c4a3" d="M4 14l5-8 4 3 3-5 4 6-3 8H7z"/></svg>',
+    wood: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="7" rx="2" fill="#a9743a"/><circle cx="6" cy="12.5" r="2.2" fill="#d7b07a"/></svg>',
+    metal: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="1" fill="#b7c0c8"/><rect x="5" y="10" width="14" height="2" fill="#e8eef2"/></svg>',
+    components: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="#9ad0ff" stroke-width="2"/><path stroke="#9ad0ff" stroke-width="2" d="M12 3v3M12 18v3M3 12h3M18 12h3M5.5 5.5l2 2M16.5 16.5l2 2M18.5 5.5l-2 2M7.5 16.5l-2 2"/></svg>',
+    food: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="14" rx="8" ry="5" fill="#e0a15a"/><path d="M6 12c2-5 10-5 12 0" fill="none" stroke="#f3d2a0" stroke-width="2"/></svg>',
+    water: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#6ec8ff" d="M12 3c4 6 7 9 7 12a7 7 0 1 1-14 0c0-3 3-6 7-12z"/></svg>',
+    tranq_dart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#7ff6f6" d="M3 13h12l4-3v6l-4-3H3z"/><rect x="3" y="11" width="3" height="4" fill="#d9ffff"/></svg>',
+    purge_canister: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="5" width="8" height="15" rx="2" fill="#6fbf62"/><rect x="10" y="3" width="4" height="3" fill="#d7f5b0"/></svg>',
+    antidote_vial: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="3" fill="#f2c94c"/><path fill="#8ef0c4" d="M8 8h8l-1 12H9z"/></svg>',
+    stim: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="10" y="4" width="4" height="16" fill="#ff8a8a"/><rect x="4" y="10" width="16" height="4" fill="#ff8a8a"/></svg>',
+    flare: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="10" y="10" width="4" height="11" fill="#c45a32"/><circle cx="12" cy="7" r="4" fill="#ffb347"/></svg>',
+    lure: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5c8 0 8 8 2 10" fill="none" stroke="#f0d27a" stroke-width="2"/><circle cx="9" cy="17" r="2.4" fill="#f0d27a"/></svg>',
+    vest_cloth: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#d8c7a2" d="M7 5l5 3 5-3 3 4-3 2v9H7v-9L4 9z"/></svg>',
+    headlamp_basic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="10" height="7" rx="2" fill="#f2e27a"/><path d="M14 10l7-3v11l-7-3z" fill="#fff6c2"/></svg>',
+    boots_work: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#8b5a32" d="M6 5h6v8h7v5H6z"/></svg>',
+    gloves_grip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#c9a27a" d="M7 11V6h3v5h1V5h3v6h1V7h3v9c0 3-2 5-5 5H9c-2 0-4-2-4-4v-4h2z"/></svg>',
+    charm_hope: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f2c94c" d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.6-7 9-7 9z"/></svg>',
+    pack_frame: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="14" rx="2" fill="#6b8f71"/><rect x="9" y="3" width="6" height="4" fill="#c9b48a"/></svg>'
+  };
+
+  function iconHtml(id) {
+    return '<span class="ico">' + (ICONS[id] || ICONS.scrap) + '</span>';
   }
 
   function create(parent, actions) {
@@ -42,7 +62,7 @@
         var sel = selected && selected.c === name && selected.i === i;
         html += '<div class="cell' + (c ? ' k-' + c.kind : '') + (sel ? ' sel' : '') + '" data-c="' + name + '" data-i="' + i + '"' +
           (c ? ' title="' + esc(c.name) + ' x' + c.qty + '"' : '') + '>' +
-          (c ? '<span class="ab">' + esc(abbr(c.name)) + '</span><span class="q">' + c.qty + '</span>' : '') + '</div>';
+          (c ? iconHtml(c.id) + '<span class="q">' + c.qty + '</span>' : '') + '</div>';
       }
       return html + '</div>';
     }

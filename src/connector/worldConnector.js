@@ -63,7 +63,7 @@
           return { id: g.id, kind: g.kind, x: g.x, y: g.y, z: g.z, left: (g.untilTick - state.tick) / state.hz };
         }),
         tracers: cs.projectiles.map(function (p) {
-          return { kind: p.kind, hit: p.hit, x0: p.x0, y0: p.y0, z0: p.z0, x1: p.x1, y1: p.y1, z1: p.z1 };
+          return { kind: p.kind, hit: p.hit, by: p.by || null, x0: p.x0, y0: p.y0, z0: p.z0, x1: p.x1, y1: p.y1, z1: p.z1 };
         })
       };
     }

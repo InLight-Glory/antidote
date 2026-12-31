@@ -249,6 +249,12 @@
         var u = nearestSwarm(state, b.x, b.z, d.range);
         if (!u) continue;
         b.cd = d.cd;
+        var yb = (typeof b.y === 'number' ? b.y : 0) + 1.15;
+        var uy = (typeof u.y === 'number' ? u.y : 0) + (u.kind === 'broodmother' ? 1.2 : 0.4);
+        if (A.combat.weapons.noteShot) {
+          A.combat.weapons.noteShot(state, b.kind === 'purge_turret' ? 'purge' : 'dart',
+            { x: b.x, y: yb, z: b.z }, { x: u.x, y: uy, z: u.z }, b.id);
+        }
         A.combat.swarm.damage(state, u, d.dmg, null, events);
         events.push({ type: 'turret_shot', buildingId: b.id, kind: b.kind, targetId: u.id, dmg: d.dmg });
         continue;

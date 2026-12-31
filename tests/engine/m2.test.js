@@ -166,6 +166,9 @@ test('T26 tranq stuns a drifter in 1 dart, a brute needs 2; purge never touches 
   assert.eq(p.mag.tranq, CB.weapons.tranq.mag - 1, 'one dart used');
   assert.ok(ofType(ev, 'host_stunned').some((e) => e.hostId === dr.id && e.playerId === id));
   assert.eq(dr.hp, dr.maxHp, 'darts do no damage');
+  const dartLine = st.combat.projectiles[st.combat.projectiles.length - 1];
+  assert.ok(dartLine && dartLine.kind === 'dart' && dartLine.by === id, 'tranq tracer records the shooter');
+  assert.ok(Math.abs(dartLine.x1 - dr.x) < 1.2 && Math.abs(dartLine.z1 - dr.z) < 1.2, 'tranq tracer ends on the host');
 
   const br = hostAt(A, h, 'brute', s.x + 5, s.z - 9);
   run(h, Math.ceil(CB.weapons.tranq.cooldown * HZ));

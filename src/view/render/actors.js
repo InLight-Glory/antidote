@@ -76,6 +76,12 @@
       var armL = part(body, geo.box, skin, -0.34, 1.18, -0.08, 0.12, 0.66, 0.12);
       var armR = part(body, geo.box, skin, 0.34, 1.18, -0.08, 0.12, 0.66, 0.12);
       var head = part(body, geo.head, skin, 0, 1.73, 0, 1, 1.1, 1);
+      if (rec.kind === 'howler') {
+        part(body, geo.growth, shared.growth, -0.16, 1.92, 0.02, 0.7, 1.4, 0.7).rotation.z = 0.35;
+        part(body, geo.growth, shared.growth, 0.16, 1.92, 0.02, 0.7, 1.4, 0.7).rotation.z = -0.35;
+      } else if (rec.kind === 'brute') {
+        part(body, geo.box, cloth, 0, 1.15, 0.16, 0.55, 0.45, 0.28);
+      }
       var growths = [
         part(body, geo.growth, shared.growth, -0.2, 1.58, 0.08, 1, 1, 1),
         part(body, geo.growth, shared.growth, 0.16, 1.55, 0.12, 0.8, 0.8, 0.8),
@@ -254,13 +260,53 @@
     var tracers = new T.LineSegments(tracerGeo, new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false }));
     tracers.frustumCulled = false;
     scene.add(tracers);
+    var beamGeo = new T.CylinderGeometry(0.018, 0.018, 1, 5);
+    var beamUp = new T.Vector3(0, 1, 0);
+    var beamDir = new T.Vector3();
+    var beamDart = new T.MeshBasicMaterial({ color: 0x7ffcff, transparent: true, opacity: 0.9, depthWrite: false });
+    var beamPurge = new T.MeshBasicMaterial({ color: 0x9dff6a, transparent: true, opacity: 0.9, depthWrite: false });
+    var beams = [];
+    for (var bi = 0; bi < MAX_TRACERS; bi++) {
+      var beam = new T.Mesh(beamGeo, beamDart);
+      beam.visible = false;
+      beam.frustumCulled = false;
+      scene.add(beam);
+      beams.push(beam);
+    }
+    var beamFrom = new T.Vector3();
+    var beamTo = new T.Vector3();
 
-    function drawTracers(list) {
+    function playerById(list, id) {
+      if (!list || !id) return null;
+      for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+      return null;
+    }
+
+    // Drawn start sits at the weapon. The stored segment stays the eye ray used for the hit.
+    // World-space muzzle, so every pane sees the shot leave the shooter's gun.
+    function tracerStart(t, ctx) {
+      var shooter = playerById(ctx && ctx.players, t.by);
+      if (!shooter) return { x: t.x0, y: t.y0, z: t.z0 };
+      var mv = A.dataApi.balance().movement;
+      var eye = shooter.y + (shooter.stance === 'crouch' ? mv.crouchEyeHeight : mv.eyeHeight);
+      var pitch = shooter.pitch || 0;
+      var cp = Math.cos(pitch);
+      var fx = -Math.sin(shooter.yaw) * cp, fy = Math.sin(pitch), fz = -Math.cos(shooter.yaw) * cp;
+      var rx = Math.cos(shooter.yaw), rz = -Math.sin(shooter.yaw);
+      return {
+        x: shooter.x + rx * 0.18 + fx * 0.32,
+        y: eye - 0.16 + fy * 0.32,
+        z: shooter.z + rz * 0.18 + fz * 0.32
+      };
+    }
+
+    function drawTracers(list, ctx) {
       var n = Math.min(MAX_TRACERS, list.length);
       for (var i = 0; i < n; i++) {
         var t = list[i];
+        var start = tracerStart(t, ctx || {});
         var o = i * 6;
-        tracerPos[o] = t.x0; tracerPos[o + 1] = t.y0; tracerPos[o + 2] = t.z0;
+        tracerPos[o] = start.x; tracerPos[o + 1] = start.y; tracerPos[o + 2] = start.z;
         tracerPos[o + 3] = t.x1; tracerPos[o + 4] = t.y1; tracerPos[o + 5] = t.z1;
         var c = t.kind === 'dart' ? [0.45, 1, 1] : [0.55, 1, 0.35];
         for (var k = 0; k < 2; k++) { tracerCol[o + k * 3] = c[0]; tracerCol[o + k * 3 + 1] = c[1]; tracerCol[o + k * 3 + 2] = c[2]; }
@@ -269,6 +315,21 @@
       tracerGeo.attributes.position.needsUpdate = true;
       tracerGeo.attributes.color.needsUpdate = true;
       tracers.visible = n > 0;
+      for (var b = 0; b < beams.length; b++) {
+        if (b >= n) { beams[b].visible = false; continue; }
+        var tr = list[b];
+        var st = tracerStart(tr, ctx || {});
+        beamFrom.set(st.x, st.y, st.z);
+        beamTo.set(tr.x1, tr.y1, tr.z1);
+        var len = beamFrom.distanceTo(beamTo);
+        beams[b].visible = len > 0.05;
+        if (!beams[b].visible) continue;
+        beams[b].material = tr.kind === 'purge' ? beamPurge : beamDart;
+        beams[b].position.copy(beamFrom).add(beamTo).multiplyScalar(0.5);
+        beams[b].scale.set(1, len, 1);
+        beamDir.copy(beamTo).sub(beamFrom).normalize();
+        beams[b].quaternion.setFromUnitVectors(beamUp, beamDir);
+      }
     }
 
     // ---- first-person viewmodel -----------------------------------------------------------------
@@ -371,7 +432,7 @@
         }
       }
       for (id in flares) if (!seen[id]) { scene.remove(flares[id].g); flares[id].glow.material.dispose(); delete flares[id]; }
-      drawTracers(v ? v.tracers : []);
+      drawTracers(v ? v.tracers : [], ctx);
       updateViewmodel(dt, ctx);
     }
 

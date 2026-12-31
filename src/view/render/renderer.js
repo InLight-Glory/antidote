@@ -40,7 +40,9 @@
       rockDark: flat(0x767b82),
       nest: flat(0x9b2fae),
       nestCured: flat(0x6fe3a0),
-      loot: flat(0xf2c94c),
+      loot: flat(0x8a5a32),
+      lootLid: flat(0xc4a15a),
+      lootBand: flat(0x3d3428),
       wood: flat(0x8b6b4a),
       woodDark: flat(0x5a4632),
       roof: flat(0x7a3b2e),
@@ -56,7 +58,8 @@
       oakSmall: new T.IcosahedronGeometry(1.1, 0),
       rock: new T.DodecahedronGeometry(1, 0),
       nest: new T.IcosahedronGeometry(1.2, 0),
-      loot: new T.BoxGeometry(0.8, 0.6, 0.8),
+      loot: new T.BoxGeometry(0.78, 0.42, 0.56),
+      lootLid: new T.BoxGeometry(0.82, 0.1, 0.6),
       box: new T.BoxGeometry(1, 1, 1),
       pyramid: new T.ConeGeometry(Math.SQRT1_2, 1, 4)
     };
@@ -152,7 +155,12 @@
         var s = n.tier === 2 ? 1.4 : 1;
         part(g, geo.nest, n.cured ? mats.nestCured : mats.nest, n.x, groundY(n.x, n.z) + s, n.z, s, s, s);
       });
-      view.loot.forEach(function (l) { part(g, geo.loot, mats.loot, l.x, groundY(l.x, l.z) + 0.3, l.z, 1, 1, 1); });
+      view.loot.forEach(function (l) {
+        var y = groundY(l.x, l.z);
+        part(g, geo.loot, mats.loot, l.x, y + 0.21, l.z, 1, 1, 1);
+        part(g, geo.lootLid, mats.lootLid, l.x, y + 0.47, l.z, 1, 1, 1);
+        part(g, geo.box, mats.lootBand, l.x, y + 0.28, l.z, 0.08, 0.5, 0.6);
+      });
       view.pois.forEach(function (p) { poi(g, p, groundY(p.x, p.z)); });
       g.userData.center = { x: view.cx * S + S / 2, z: view.cz * S + S / 2 };
       scene.add(g);
@@ -268,24 +276,47 @@
     }
 
     var avatars = {};
-    var crownGeo = new T.ConeGeometry(0.28, 0.5, 5);
+    var crownGeo = new T.TorusGeometry(0.22, 0.035, 6, 12);
     var crownMat = new T.MeshBasicMaterial({ color: 0xffd700 });
+    var skinMat = new T.MeshLambertMaterial({ color: 0xe2b48c });
+    function heldGun(kind) {
+      var g = new T.Group();
+      var dark = new T.MeshLambertMaterial({ color: 0x2a2d33 });
+      var metal = new T.MeshLambertMaterial({ color: 0x7d8a94 });
+      var green = new T.MeshLambertMaterial({ color: 0x3d8f4a });
+      if (kind === 'baton') {
+        part(g, geo.box, dark, 0, 0, -0.34, 0.06, 0.06, 0.78);
+      } else if (kind === 'purge') {
+        part(g, geo.box, green, 0, 0, -0.22, 0.14, 0.14, 0.48);
+        part(g, geo.box, dark, 0, 0, -0.5, 0.09, 0.09, 0.1);
+      } else {
+        part(g, geo.box, metal, 0, 0.01, -0.22, 0.07, 0.09, 0.42);
+        part(g, geo.box, dark, 0, -0.09, 0.02, 0.06, 0.14, 0.07);
+        part(g, geo.box, new T.MeshBasicMaterial({ color: 0x4fe3e3 }), 0, 0.02, -0.44, 0.04, 0.04, 0.04);
+      }
+      g.position.set(0.34, 1.18, -0.22);
+      return g;
+    }
     function avatar(p) {
       if (avatars[p.id]) return avatars[p.id];
-      var mat = new T.MeshLambertMaterial({ color: p.color });
+      var cloth = new T.MeshLambertMaterial({ color: p.color });
       var g = new T.Group();
-      var body = new T.Mesh(new T.CylinderGeometry(0.35, 0.35, 1.0, 12), mat);
-      body.position.y = 0.9;
-      var top = new T.Mesh(new T.SphereGeometry(0.35, 12, 8), mat);
-      top.position.y = 1.4;
-      var bot = new T.Mesh(new T.SphereGeometry(0.35, 12, 8), mat);
-      bot.position.y = 0.4;
-      var nose = new T.Mesh(new T.BoxGeometry(0.18, 0.18, 0.4), new T.MeshBasicMaterial({ color: 0x222222 }));
-      nose.position.set(0, 1.35, -0.4);
+      var pants = new T.MeshLambertMaterial({ color: 0x2c3340 });
+      part(g, geo.box, pants, -0.11, 0.4, 0, 0.15, 0.8, 0.17);
+      part(g, geo.box, pants, 0.11, 0.4, 0, 0.15, 0.8, 0.17);
+      part(g, geo.box, cloth, 0, 1.12, 0, 0.42, 0.58, 0.26);
+      part(g, geo.box, skinMat, -0.3, 1.1, -0.04, 0.11, 0.56, 0.11);
+      part(g, geo.box, skinMat, 0.3, 1.1, -0.04, 0.11, 0.56, 0.11);
+      var head = new T.Mesh(new T.SphereGeometry(0.2, 10, 8), skinMat);
+      head.position.set(0, 1.58, 0);
+      g.add(head);
+      part(g, geo.box, new T.MeshBasicMaterial({ color: 0x222222 }), 0, 1.58, -0.18, 0.14, 0.06, 0.08);
       var crown = new T.Mesh(crownGeo, crownMat);
-      crown.position.y = 2.15;
-      g.add(body, top, bot, nose, crown);
-      g.userData = { crown: crown };
+      crown.rotation.x = Math.PI / 2;
+      crown.position.y = 1.86;
+      var guns = { tranq: heldGun('tranq'), baton: heldGun('baton'), purge: heldGun('purge') };
+      g.add(crown, guns.tranq, guns.baton, guns.purge);
+      g.userData = { crown: crown, guns: guns };
       scene.add(g);
       avatars[p.id] = g;
       return g;
@@ -317,6 +348,9 @@
         var s = ap && ap.mode === 'map' ? 5 : 1;
         g.scale.set(s, s * (p.stance === 'crouch' ? 0.65 : 1), s);
         g.userData.crown.visible = p.leader;
+        var guns = g.userData.guns;
+        var showGun = !sp || sp.mode === 'field';
+        for (var wk in guns) guns[wk].visible = showGun && (p.weapon || 'tranq') === wk;
         g.visible = !(p.active && firstPerson);
       });
       for (var id in avatars) if (!seen[id]) { scene.remove(avatars[id]); delete avatars[id]; }
@@ -369,7 +403,7 @@
           chunks[key].visible = Math.sqrt(dx * dx + dz * dz) - half < far;
         }
         rain.update(dt, camera.position, w.intensity, kind === 'first' || kind === 'third');
-        actors.update(dt, { player: player, cameraKind: kind });
+        actors.update(dt, { player: player, cameraKind: kind, players: P.list(state) });
         mapLayer.update(vm, kind, camH, t / 1000);
         return kind;
       }
@@ -493,7 +527,7 @@
         ctx.strokeRect(sx(v.cx * v.size), sz(v.cz * v.size), v.size * scale, v.size * scale);
         v.trees.forEach(function (t) { ctx.fillStyle = '#2f5d32'; ctx.beginPath(); ctx.arc(sx(t.x), sz(t.z), 1.4 * t.s * scale, 0, 7); ctx.fill(); });
         v.rocks.forEach(function (r) { ctx.fillStyle = '#8a8f96'; ctx.fillRect(sx(r.x) - r.s * scale / 2, sz(r.z) - r.s * scale / 2, r.s * scale, r.s * scale); });
-        v.loot.forEach(function (l) { ctx.fillStyle = '#f2c94c'; ctx.fillRect(sx(l.x) - 2, sz(l.z) - 2, 4, 4); });
+        v.loot.forEach(function (l) { ctx.fillStyle = '#8a5a32'; ctx.fillRect(sx(l.x) - 3, sz(l.z) - 2, 6, 4); });
         v.nests.forEach(function (n) { ctx.fillStyle = n.cured ? '#6fe3a0' : '#9b2fae'; ctx.beginPath(); ctx.arc(sx(n.x), sz(n.z), 1.2 * scale, 0, 7); ctx.fill(); });
       });
       if (mapCam) drawZones(vm, sx, sz, scale);
@@ -538,8 +572,14 @@
         });
         ctx.lineWidth = 2;
         combat.tracers.forEach(function (t) {
+          var sp = t.by ? A.session.players.byId(state, t.by) : null;
+          var x0 = t.x0, z0 = t.z0;
+          if (sp) {
+            x0 = sp.x + Math.cos(sp.yaw) * 0.28 - Math.sin(sp.yaw) * 0.42;
+            z0 = sp.z - Math.sin(sp.yaw) * 0.28 - Math.cos(sp.yaw) * 0.42;
+          }
           ctx.strokeStyle = t.kind === 'dart' ? '#7ff' : '#9f6';
-          ctx.beginPath(); ctx.moveTo(sx(t.x0), sz(t.z0)); ctx.lineTo(sx(t.x1), sz(t.z1)); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(sx(x0), sz(z0)); ctx.lineTo(sx(t.x1), sz(t.z1)); ctx.stroke();
         });
       }
       vm.players.forEach(function (p) {

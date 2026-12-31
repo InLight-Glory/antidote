@@ -354,7 +354,7 @@
         id: p.id, name: p.name, slot: p.slot, color: p.color, glyph: p.glyph,
         leader: P.isLeader(state, p.id), local: P.isLocal(state, p), active: p.id === activeId,
         mode: p.mode, safe: p.safe, invulnerable: p.invulnerable, suspended: !!p.suspended,
-        stance: p.stance, sprinting: p.sprinting,
+        stance: p.stance, sprinting: p.sprinting, weapon: p.weapon || 'tranq',
         x: p.x, z: p.z, hp: p.hp, maxHp: p.maxHp,
         level: p.rpg ? p.rpg.level : 1
       };

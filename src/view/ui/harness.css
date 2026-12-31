@@ -135,12 +135,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .cell { width: 44px; height: 44px; border-radius: 5px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); position: relative; cursor: pointer; user-select: none; }
 .cell:hover { border-color: #6fe3a0; }
 .cell.sel { outline: 2px solid #f2c94c; outline-offset: -1px; background: rgba(242,201,76,0.2); }
-.cell .ab { position: absolute; left: 4px; top: 3px; font-weight: 800; font-size: 13px; }
-.cell .q { position: absolute; right: 4px; bottom: 2px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.cell .ico { position: absolute; left: 4px; top: 3px; width: 32px; height: 32px; pointer-events: none; }
+.cell .ico svg { width: 32px; height: 32px; display: block; }
+.cell .q { position: absolute; right: 4px; bottom: 2px; font-size: 11px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
 .cell.k-resource { background: rgba(160,130,80,0.35); }
 .cell.k-ammo { background: rgba(60,160,180,0.35); }
 .cell.k-consumable { background: rgba(80,200,140,0.3); }
 .cell.k-gadget { background: rgba(220,110,60,0.35); }
+.cell.k-gear { background: rgba(90,120,170,0.35); }
 .stock { font-size: 11px; margin-top: 6px; opacity: 0.85; max-width: 380px; }
 .craft { margin-top: 12px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px; }
 .recipe { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: 12px; }
