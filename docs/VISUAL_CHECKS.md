@@ -7,19 +7,23 @@ Playtest notes for the FPR harness. Use this list after any shot or model change
 - Hitscan still starts at the eye. The drawn shot is a short cyan dart beam or green purge beam that starts at the weapon and ends on the same impact point.
 - Defense turrets record the same kind of beam, from the turret to the swarm unit.
 - Inventory cells show an icon per item id. Quantity stays in the corner. The full name stays on hover. `Components` and `Charm of Hope` no longer share a label.
-- Players and hosts use the cartoon kit: big heads with a jaw, layered hair, eyes with lids and brows, mouths, hoodies or vests, gloves, and a held weapon. The leader mark is a thin gold ring. A first-person pane hides that pane's own body, including couch seats.
-- Infected hosts have green skin, blotches, pale eyes, an open mouth with teeth, messy hair, and bare forearms under a vest. Restored hosts switch back to a calm face and warm skin. Stunned hosts still read cyan.
-- Howlers have a crest. Brutes are bald, broader, and larger.
-- Trees use rounded canopies set higher so the third-person camera stays clear. Shacks have siding, windows, a door, a porch, a chimney, and a pitched roof. The infirmary is a canvas tent.
-- Chunks draw a road cross, sidewalks, street lamps with a wire, parked cars, corner houses, and bushes. Loot is a brown crate with a lighter lid and a dark band.
-- Day sky is a pale haze. Field fog sits closer so the street reads dusty. Combat still uses the same hit rules.
+- Players and hosts are sculpted cartoon figures with painted faces, swept hair, shaped clothing, and a walk cycle. Players wear a jacket in their seat colour and a backpack, and hold the selected weapon. The gold leader mark shows when more than one player is in the session. A first-person pane hides that pane's own body, including couch seats.
+- Each host kind has its own look. Drifters wear hi-vis work gear and have a dazed face. Howlers wear armour and have glowing eyes, a wide toothy mouth, and a crest. Brutes are larger, bald, and broad. Restored hosts switch to a calm face and warm skin. Stunned hosts still read cyan.
+- The tranq pistol, purge launcher, and baton share one model between first and third person. In first person the shot beam leaves the drawn muzzle.
+- Trees have branched trunks and leafy canopies. Nests are growths with tendrils and glowing pods. Loot is a banded crate with a lit latch.
+- Shacks, depots, and watchtowers have framed windows, trim, and shingled or flat roofs. The Haven camp has a crate stash, a covered workshop, and a medical tent.
+- Chunks draw roads that follow the terrain, with crosswalks, sidewalks, utility poles and wires, lamps, cars, and houses.
+- The Haven has a blue sky with clouds. Leaving it fades in a dusty red haze. Real-time shadows are on by default on hardware GPUs; add `?shadows=0` or `?shadows=1` to the URL to override.
+- In Field the controls collapse to one line. `H` shows the full list.
 
 ## Still open
 
 1. **Flare throw.** The flare appears at the landing point along yaw, shortened by walls. Pitch is ignored. Show the throw, and decide whether look pitch should change the landing point.
 2. **Lure.** `Lure` exists as an item and as a legal gadget id, and `useGadget` accepts only flare and stim. The keyboard cycle is flare and stim. Either make lure usable or keep it out of every gadget control.
 3. **Turret picture in Defense.** The engine records the turret beam. Confirm it is readable in the Defense camera, including a miss that still damages by range.
-4. **Host silhouettes.** Drifter, Howler, and Brute are easier to tell apart. A later art pass can give each kind its own body.
+4. **Decorative props have no collision.** Roadside houses, cars, and poles can be walked through, and engine trees can stand in the road.
+5. **Head hit zone.** Cartoon heads start lower than the engine's head zone (top 20% of host height), so a shot to the lower face counts as a body hit.
+6. **Animation.** Limbs swing from single joints. There are no elbows, knees, or facial animation.
 
 ## Shot checks
 
@@ -74,9 +78,9 @@ Walk the Haven and one infested zone in third person. Every listed thing should 
 
 - [ ] Local player is a cartoon person with hair, a face, seat-coloured clothes, and a held weapon, and faces look direction.
 - [ ] Other local seats use their seat colour and stay distinguishable at a glance.
-- [ ] Leader mark is visible and does not look like a loot pickup.
-- [ ] Drifter, Howler, and Brute are distinguishable. Howler has a crest. Brute is larger, broader, and bald.
-- [ ] Infected faces show pale eyes, teeth, and blotches. Restored faces look calm.
+- [ ] With two or more players the leader mark is visible and does not look like a loot pickup.
+- [ ] Drifter, Howler, and Brute are distinguishable. Drifter wears hi-vis gear. Howler has armour and a crest. Brute is larger, broader, and bald.
+- [ ] Infected faces show pale or glowing eyes and blotches; howlers and brutes show teeth. Restored faces look calm.
 - [ ] Stunned host reads cyan; restored host reads warm; lost host reads grey.
 - [ ] Skitter, guard, and Broodmother are distinct. Broodmother is clearly the boss.
 - [ ] First-person gun matches the selected weapon: tranq, baton, purge.

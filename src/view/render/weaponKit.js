@@ -41,11 +41,12 @@
       b.add('metal', zcyl(T, 0.017, 0.017, 0.015), dark, 0, 0.005, -0.195);
       b.add('metal', zcyl(T, 0.017, 0.017, 0.015), dark, 0, 0.005, -0.105);
     } else if (kind === 'purge') {
-      b.add('metal', zcyl(T, 0.06, 0.06, 0.42, 20), 0x4a6a3a, 0, 0.08, -0.2);
+      b.add('metal', zcyl(T, 0.06, 0.06, 0.42, 20), 0x6a9a50, 0, 0.08, -0.2);
       b.add('metal', zcyl(T, 0.07, 0.075, 0.08, 20), dark, 0, 0.08, -0.45);
       b.add('glow', zcyl(T, 0.05, 0.05, 0.01, 20), 0x9dff6a, 0, 0.08, -0.49);
-      b.add('metal', zcyl(T, 0.05, 0.062, 0.1, 20), dark, 0, 0.08, 0.05);
-      for (i = 0; i < 4; i++) b.add('metal', zcyl(T, 0.066, 0.066, 0.02, 20), steel, 0, 0.08, -0.08 - i * 0.09);
+      b.add('metal', zcyl(T, 0.035, 0.062, 0.1, 20), 0x4a5048, 0, 0.08, 0.05);
+      b.add('glow', zcyl(T, 0.02, 0.02, 0.01, 16), 0x9dff6a, 0, 0.08, 0.1);
+      for (i = 0; i < 4; i++) b.add('metal', zcyl(T, 0.066, 0.066, 0.02, 20), light, 0, 0.08, -0.08 - i * 0.09);
       var drum = new T.CylinderGeometry(0.075, 0.075, 0.09, 18); drum.rotateZ(Math.PI / 2);
       b.add('metal', drum, steel, 0, 0.0, -0.17);
       var core = new T.CylinderGeometry(0.05, 0.05, 0.1, 18); core.rotateZ(Math.PI / 2);

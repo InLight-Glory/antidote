@@ -685,10 +685,11 @@
       sph(b, 'gloss', 0xd0b060, 0.1, 0.1, 0.1, 0, 5.25, 0);
       cyl(b, 'flat', 0x8a847a, 0.4, 0.3, 0, 0.15, 0);
       var flag = function (flip) {
-        return K.grid(T, 10, 4, function (u, v) { return [0.05 + u * 1.5, 4.1 + v * 0.95 - u * 0.1, Math.sin(u * 7) * 0.1 * u]; }, { wrap: false, flip: flip });
+        return K.grid(T, 10, 2, function (u, v) { return [0.05 + u * 1.5, 4.1 + v * 0.95 - u * 0.1, Math.sin(u * 7) * 0.08 * u]; }, { wrap: false, flip: flip });
       };
-      var fc = function (x, y, z, nx, ny, nz, out) { out.setHex((Math.abs(x - 0.75) < 0.12 || Math.abs(y - 4.53) < 0.13) && Math.abs(x - 0.75) < 0.35 ? 0xffffff : 0x2eaa66); };
-      b.add('flat', flag(false), fc); b.add('flat', flag(true), fc);
+      b.add('flat', flag(false), 0x2eaa66); b.add('flat', flag(true), 0x2eaa66);
+      box(b, 'flat', 0xffffff, 0.55, 0.16, 0.2, 0.8, 4.52, 0);
+      box(b, 'flat', 0xffffff, 0.16, 0.55, 0.2, 0.8, 4.52, 0);
       b.pop();
 
       fence(b, hq.x - 4, hq.z - 11, hq.x + 4, hq.z - 11, cy, 0xe0d8c8);

@@ -166,14 +166,14 @@
       blob.position.y = 0.1;
       var holder = new T.Group();
       holder.position.set(0, -0.5, -0.02);
-      holder.rotation.x = -Math.PI / 2;
+      holder.rotation.x = -Math.PI / 2 + 0.3;
       holder.scale.setScalar(1.5);
       built.armR.add(holder);
       var guns = {};
       ['tranq', 'baton', 'purge'].forEach(function (k) {
         guns[k] = A.view.weaponKit.make(T, k);
         guns[k].position.set(0, 0.06, -0.03);
-        if (k === 'baton') guns[k].rotation.x = 1.1;
+        if (k === 'baton') { guns[k].rotation.x = 1.2; guns[k].scale.setScalar(0.8); }
         holder.add(guns[k]);
       });
       g.add(crown, blob);
@@ -195,7 +195,7 @@
       if (!showGun) { kit.armR.rotation.set(sw * 0.5, 0, 0.12); kit.armL.rotation.set(-sw * 0.5, 0, -0.12); }
       else if (wk === 'baton') { kit.armR.rotation.set(0.6 + sw * 0.2, 0, 0.15); kit.armL.rotation.set(-sw * 0.5, 0, -0.12); }
       else {
-        var lift = (sp && sp.aim) || (sp && sp.fireCd > 0) ? 1.5 : 1.05;
+        var lift = (sp && sp.aim) || (sp && sp.fireCd > 0) ? 1.5 : 0.85;
         kit.armR.rotation.order = 'YXZ'; kit.armL.rotation.order = 'YXZ';
         kit.armR.rotation.x += (lift + pitch * 0.8 - kit.armR.rotation.x) * Math.min(1, dt * 14);
         kit.armR.rotation.y = 0.12; kit.armR.rotation.z = 0;

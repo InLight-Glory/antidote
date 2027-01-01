@@ -323,6 +323,7 @@
         helpShown = full;
         help.innerHTML = full ? helpFull : helpShort;
         rootEl.classList.toggle('help-open', full);
+        help.classList.toggle('wide', !field);
       }
       drawHelp(true);
       root.addEventListener('keydown', function (e) {

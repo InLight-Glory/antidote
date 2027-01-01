@@ -267,13 +267,14 @@
     var i, th, tint;
     function tn() { return grey(0.78 + r() * 0.4); }
     if (style === 'cap') {
-      b.add('hair', hairCap(T, shape, 1.0, hairLine(0.75, 0.1, -0.7)), grey(0.75));
+      b.add('hair', hairCap(T, shape, 1.0, hairLine(0.7, 0.1, -0.7)), grey(0.75));
       for (i = 0; i < 14; i++) {
         th = 1.3 + i / 13 * (TAU - 2.6);
         var wr0 = th > Math.PI ? th - TAU : th;
-        lock(T, b, shape, [[th, 0.5, 1.04], [th + 0.05, 0.15, 1.12], [th + (r() - 0.5) * 0.2, hairLine(0.75, 0.1, -0.7)(wr0) - 0.05 - r() * 0.12, 1.1]], 0.085, 0.035, tn());
+        lock(T, b, shape, [[th, 0.5, 1.04], [th + 0.05, 0.15, 1.12], [th + (r() - 0.5) * 0.2, hairLine(0.7, 0.1, -0.7)(wr0) - 0.05 - r() * 0.12, 1.1]], 0.085, 0.035, tn());
       }
-      for (i = 0; i < 4; i++) lock(T, b, shape, [[-0.8 + i * 0.35, 0.75, 1.03], [-0.6 + i * 0.37, 0.6, 1.08], [-0.4 + i * 0.4, 0.5, 1.08]], 0.07, 0.025, tn());
+      for (i = 0; i < 2; i++) lock(T, b, shape, [[1.0 + i * 0.1, 0.6, 1.02], [1.15 + i * 0.12, 0.4, 1.08], [1.25 + i * 0.12, 0.15, 1.08]], 0.06, 0.025, tn());
+      for (i = 0; i < 2; i++) lock(T, b, shape, [[-1.0 - i * 0.1, 0.6, 1.02], [-1.15 - i * 0.12, 0.4, 1.08], [-1.25 - i * 0.12, 0.15, 1.08]], 0.06, 0.025, tn());
       // Baseball cap.
       b.add('cap', k.grid(T, 32, 12, function (u, v) {
         var a = (u - 0.5) * TAU, p = lerpA(0.45 + 0.2 * Math.cos(a), Math.PI / 2, v);
@@ -510,10 +511,6 @@
       b.add('skin', k.blob(T, 0.035, 0.07, 0.05, 0.9, 12, 10), grey(0.95), e[0] - s * 0.01, e[1], e[2], { r: [0, s * 0.4, 0] });
       b.add('skin', k.blob(T, 0.02, 0.042, 0.028, 0.9, 8, 6), shade(function () { return [0.7, 0.55, 0.55]; }), e[0] - s * 0.035, e[1], e[2] - 0.008, { r: [0, s * 0.4, 0] });
     });
-    if (!o.infected || o.kind === 'drifter') {
-      var n = onFace(sh, 0, -0.065, 0.0);
-      b.add('skin', k.blob(T, 0.03, 0.026, 0.035, 1, 12, 8), shade(function () { return [1.0, 0.9, 0.88]; }), n[0], n[1], n[2] + 0.005);
-    }
     buildHair(T, b, sh, o.hairStyle);
     return b.build();
   }
@@ -531,6 +528,10 @@
       }
       b.add('brow', k.tube(T, pts, { center: [0, 0, 0], seg: 6, rows: 8 }), 0xffffff);
     });
+    if (!angry) {
+      var n = onFace(sh, 0, -0.065, 0.0);
+      b.add('skin', k.blob(T, 0.03, 0.026, 0.035, 1, 12, 8), shade(function () { return [1.0, 0.9, 0.88]; }), n[0], n[1], n[2] + 0.005);
+    }
     return b.build();
   }
 

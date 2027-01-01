@@ -225,6 +225,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .hud-poiprompt.dim { border-color: #777; opacity: 0.75; font-weight: 400; }
 
 .hud-help { max-width: min(760px, 92vw); }
+.hud-help.wide { max-width: 92vw; }
 .hud-tip { bottom: 52px; }
 .hud-toasts { bottom: 130px; }
 .help-open .hud-tip { bottom: 190px; }

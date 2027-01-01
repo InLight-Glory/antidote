@@ -366,6 +366,7 @@
     var WK = A.view.weaponKit;
     var guns = { tranq: WK.make(T, 'tranq', false), baton: WK.make(T, 'baton', false), purge: WK.make(T, 'purge', false) };
     var arm = WK.makeArm(T, 0xd8a83a);
+    guns.baton.rotation.x = 1.15; guns.baton.position.set(0, -0.06, 0.04); guns.baton.scale.setScalar(0.85);
     vm.add(guns.tranq, guns.baton, guns.purge, arm);
     var flash = new T.Sprite(new T.SpriteMaterial({ map: A.view.lookKit.softTex(T), color: 0x7ffcff, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
     flash.visible = false;
@@ -402,8 +403,8 @@
       vm.scale.setScalar(0.8);
       vm.position.set((0.16 + big * 0.04) * hip + bx, -0.15 - big * 0.03 + (0.055 - big * 0.05) * aimBlend + by, -0.42 - big * 0.06 + 0.08 * aimBlend + kick * 0.04);
       if (p.weapon === 'baton') {
-        vm.position.y -= 0.04;
-        vm.rotation.set(0.7 - kick * 1.2, 0.3 + kick * 0.8, 0.3 + kick * 0.6);
+        vm.position.x += 0.04;
+        vm.rotation.set(-0.3 - kick * 1.0, 0.1 + kick * 0.7, 0.2 + kick * 0.4);
       } else {
         vm.rotation.set(0.03 * hip + kick * 0.22, 0.1 * hip, 0);
       }
