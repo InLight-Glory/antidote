@@ -8,22 +8,22 @@ Playtest notes for the FPR harness. Use this list after any shot or model change
 - Defense turrets record the same kind of beam, from the turret to the swarm unit.
 - Inventory cells show an icon per item id. Quantity stays in the corner. The full name stays on hover. `Components` and `Charm of Hope` no longer share a label.
 - Players and hosts are sculpted cartoon figures with painted faces, swept hair, shaped clothing, and a walk cycle. Players wear a jacket in their seat colour and a backpack, and hold the selected weapon. The gold leader mark shows when more than one player is in the session. A first-person pane hides that pane's own body, including couch seats.
-- Each host kind has its own look. Drifters wear hi-vis work gear and have a dazed face. Howlers wear armour and have glowing eyes, a wide toothy mouth, and a crest. Brutes are larger, bald, and broad. Restored hosts switch to a calm face and warm skin. Stunned hosts still read cyan.
+- Each host kind has its own look. Drifters wear hi-vis work gear and have a dazed face. Howlers wear armour and have glowing eyes, a wide toothy mouth, swept hair, and growths along the jaw. Brutes are larger, bald, and broad. Restored hosts switch to a calm face and warm skin. Hosts hunch, tilt their heads, and reach with bent elbows; drifters limp. Stunned hosts kneel with a cyan rim glow, a ground ring, and circling motes.
 - The tranq pistol, purge launcher, and baton share one model between first and third person. In first person the shot beam leaves the drawn muzzle.
 - Trees have branched trunks and leafy canopies. Nests are growths with tendrils and glowing pods. Loot is a banded crate with a lit latch.
 - Shacks, depots, and watchtowers have framed windows, trim, and shingled or flat roofs. The Haven camp has a crate stash, a covered workshop, and a medical tent.
-- Chunks draw roads that follow the terrain, with crosswalks, sidewalks, utility poles and wires, lamps, cars, and houses.
-- The Haven has a blue sky with clouds. Leaving it fades in a dusty red haze. Real-time shadows are on by default on hardware GPUs; add `?shadows=0` or `?shadows=1` to the URL to override.
-- In Field the controls collapse to one line. `H` shows the full list.
+- Chunks draw roads that follow the terrain, with crosswalks, sidewalks, utility poles and wires, lamps, cars, vans, houses, and, farther out, brick shop blocks. Windows can be boarded or broken, and curbs carry trash, rubble, and litter. Trees that stand in a street sit in a concrete planter. Swarm units have segmented shells and jointed legs.
+- The Haven has a blue sky with clouds. Leaving it fades in a dusty red haze with low fog banks and distant smoke. Grass sways near the camera. Real-time shadows are on by default on hardware GPUs; add `?shadows=0` or `?shadows=1` to the URL to override.
+- In Field the controls collapse to one line and the top-right panel shows only the clock and tallies. `H` shows the full controls and session details. Alerts, quests, and escort cards stack below that panel.
 
 ## Still open
 
 1. **Flare throw.** The flare appears at the landing point along yaw, shortened by walls. Pitch is ignored. Show the throw, and decide whether look pitch should change the landing point.
 2. **Lure.** `Lure` exists as an item and as a legal gadget id, and `useGadget` accepts only flare and stim. The keyboard cycle is flare and stim. Either make lure usable or keep it out of every gadget control.
 3. **Turret picture in Defense.** The engine records the turret beam. Confirm it is readable in the Defense camera, including a miss that still damages by range.
-4. **Decorative props have no collision.** Roadside houses, cars, and poles can be walked through, and engine trees can stand in the road.
+4. **Decorative props have no collision.** Roadside buildings, cars, poles, and extra decorative trees can be walked through, and engine trees can stand in the road.
 5. **Head hit zone.** Cartoon heads start lower than the engine's head zone (top 20% of host height), so a shot to the lower face counts as a body hit.
-6. **Animation.** Limbs swing from single joints. There are no elbows, knees, or facial animation.
+6. **Animation.** Elbows and knees bend, but limbs are rigid segments and faces do not animate.
 
 ## Shot checks
 

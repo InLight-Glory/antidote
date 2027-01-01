@@ -298,7 +298,8 @@
     var bannerTitle = el('div', 'hud-banner-title', banner);
     var bannerDetail = el('div', 'hud-banner-detail', banner);
     var roster = el('div', 'hud-roster', rootEl);
-    var info = el('div', 'hud-info', rootEl);
+    var rail = el('div', 'hud-rail', rootEl);
+    var info = el('div', 'hud-info', rail);
     var toasts = el('div', 'hud-toasts', rootEl);
     var crosshair = el('div', 'hud-crosshair', rootEl);
     var status = el('div', 'hud-status', rootEl);
@@ -314,7 +315,7 @@
       '<b>Map (M)</b>: leader <b>1-3</b> build &middot; <b>O</b> order mode (1-8 orders, select survivors, click ground) &middot; <b>Space</b> tactical pause (safe) &middot; <b>P</b> ping<br>' +
       '<b>Defense (B, leader near HQ)</b>: <b>1-7</b> wall / gate / dart / purge / flare tower / repel / mine &middot; <b>click</b> place &middot; <b>X</b> remove<br>' +
       '<b>Hive (tier 2+)</b>: lower infestation, then <b>F</b> near the hive to challenge the Broodmother · <b>X</b> skips the tutorial tip<br>' +
-      '<b>Couch</b>: Esc menu layouts · pads press <b>A</b> to join a free seat · Leader Focus / Fullscreen Defense when everyone is safe' + '<br><b>H</b> hide controls';
+      '<b>Couch</b>: Esc menu layouts · pads press <b>A</b> to join a free seat · Leader Focus / Fullscreen Defense when everyone is safe' + '<br><b>H</b> hide controls and session details';
       var helpShort = '<b>WASD</b> move &middot; <b>LMB</b> fire &middot; <b>hold E</b> antidote &middot; <b>V</b> view &middot; <b>M</b> Map &middot; <b>H</b> all controls';
       var helpOpen = false, helpShown = null;
       function drawHelp(field) {
@@ -334,12 +335,13 @@
     var combat = createCombat(rootEl);
     var base = createBase(rootEl);
     var zones = createZones(rootEl);
-    var alertRail = el('div', 'hud-alerts', rootEl);
+    var alertRail = el('div', 'hud-alerts', rail);
     var lastAlerts = '';
     var xpBox = el('div', 'hud-xp', rootEl);
     var xpLabel = el('div', 'hud-xp-label', xpBox);
     var xpBar = bar(xpBox, 'xp');
-    var questBox = el('div', 'hud-quest', rootEl);
+    var questBox = el('div', 'hud-quest', rail);
+    rail.appendChild(rootEl.querySelector('.hud-escort'));
     var lastQuest = '';
     var bossBox = el('div', 'hud-boss', rootEl);
     var bossLabel = el('div', 'hud-boss-label', bossBox);
@@ -449,16 +451,16 @@
       if (rosterHtml !== lastRoster) { roster.innerHTML = rosterHtml; lastRoster = rosterHtml; }
       info.innerHTML =
         '<div>Day ' + vm.clock.day + ' &middot; ' + vm.clock.text + ' &middot; ' + vm.clock.phase + '</div>' +
-        '<div>Seed "' + vm.seedText.replace(/</g, '&lt;') + '" &middot; ' + vm.difficulty + '</div>' +
-        '<div>Topology: <b>' + vm.topology + '</b></div>' +
-        '<div>Pause allowed: <b class="' + (vm.canPause ? 'yes' : 'no') + '">' + (vm.canPause ? 'yes' : 'no') + '</b>' +
+        '<div class="dbg">Seed "' + vm.seedText.replace(/</g, '&lt;') + '" &middot; ' + vm.difficulty + '</div>' +
+        '<div class="dbg">Topology: <b>' + vm.topology + '</b></div>' +
+        '<div class="dbg">Pause allowed: <b class="' + (vm.canPause ? 'yes' : 'no') + '">' + (vm.canPause ? 'yes' : 'no') + '</b>' +
         ' &middot; Fullscreen Defense: <b class="' + (vm.canFullscreenDefense ? 'yes' : 'no') + '">' + (vm.canFullscreenDefense ? 'yes' : 'no') + '</b></div>' +
-        '<div>Chunks: ' + vm.chunks.loaded + ' (r=' + vm.chunks.radius + ', clusters=' + vm.chunks.clusters + ')</div>' +
+        '<div class="dbg">Chunks: ' + vm.chunks.loaded + ' (r=' + vm.chunks.radius + ', clusters=' + vm.chunks.clusters + ')</div>' +
         (vm.combat ? '<div>Restored <b class="yes">' + vm.combat.stats.restored + '</b> &middot; lost <b class="no">' + vm.combat.stats.lost +
           '</b> &middot; swarm killed ' + vm.combat.stats.swarmKilled + '</div>' : '') +
         (vm.base ? '<div>HQ survivors <b class="yes">' + vm.base.survivors.length + '</b>' +
           (vm.base.perks.length ? ' &middot; perks: ' + vm.base.perks.map(function (pk) { return '<span title="' + pk.desc + '">' + pk.name + '</span>'; }).join(', ') : '') + '</div>' : '') +
-        '<div>Tick ' + vm.tick + ' &middot; renderer ' + rendererKind + '</div>';
+        '<div class="dbg">Tick ' + vm.tick + ' &middot; renderer ' + rendererKind + '</div>';
     }
 
     function toast(text, kind) {

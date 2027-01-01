@@ -39,12 +39,17 @@
     return once('grass', function () {
       var S = 512, c = canvas(S), g = c.getContext('2d'), r = rnd(3), i;
       g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, S, S);
-      for (i = 0; i < 40; i++) (function (x, y, rad, col) { tiled(S, x, y, rad, function (a, b) { puff(g, a, b, rad, col, 0.35); }); })(r() * S, r() * S, 40 + r() * 80, r() < 0.5 ? '255,250,220' : '90,100,80');
+      for (i = 0; i < 40; i++) (function (x, y, rad, col) { tiled(S, x, y, rad, function (a, b) { puff(g, a, b, rad, col, 0.22); }); })(r() * S, r() * S, 40 + r() * 80, r() < 0.5 ? '255,250,220' : '90,100,80');
       g.lineCap = 'round';
-      for (i = 0; i < 1800; i++) {
-        var x = r() * S, y = r() * S, l = 5 + r() * 9, v = 165 + Math.floor(r() * 70), dx = (r() - 0.5) * 8;
-        g.strokeStyle = 'rgba(' + v + ',' + v + ',' + (v - 20) + ',0.55)'; g.lineWidth = 1.5 + r() * 1.5;
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y - l); g.stroke();
+      for (i = 0; i < 900; i++) {
+        var x = r() * S, y = r() * S, v = 140 + Math.floor(r() * 110), base = r() * TAU;
+        g.strokeStyle = 'rgba(' + v + ',' + v + ',' + (v - 25) + ',0.6)'; g.lineWidth = 2 + r() * 2;
+        g.beginPath();
+        for (var j = 0; j < 6; j++) {
+          var a = base + (j - 3) * 0.5, l = 6 + r() * 10;
+          g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.6, y + Math.sin(a) * l * 0.6, x + Math.cos(a + 0.3) * l, y + Math.sin(a + 0.3) * l);
+        }
+        g.stroke();
       }
       return tex(T, c);
     });
@@ -67,6 +72,9 @@
         e.addColorStop(0, 'rgba(110,90,70,0.5)'); e.addColorStop(0.06, 'rgba(110,90,70,0)'); e.addColorStop(0.94, 'rgba(110,90,70,0)'); e.addColorStop(1, 'rgba(110,90,70,0.5)');
         g.fillStyle = e; g.fillRect(0, 0, S, S);
       }
+      for (i = 0; i < 4; i++) { g.fillStyle = 'rgba(35,32,34,0.22)'; g.fillRect(r() * 400, r() * 400, 40 + r() * 70, 30 + r() * 80); }
+      for (i = 0; i < 6; i++) puff(g, 60 + r() * 390, 60 + r() * 390, 20 + r() * 30, '20,18,20', 0.35);
+      for (i = 0; i < 120; i++) { g.fillStyle = r() < 0.5 ? 'rgba(150,90,50,0.5)' : 'rgba(110,80,50,0.5)'; g.fillRect(plain ? r() * S : (r() < 0.5 ? r() * 50 : S - r() * 50), r() * S, 3 + r() * 4, 2 + r() * 3); }
       g.strokeStyle = 'rgba(25,22,24,0.55)'; g.lineWidth = 2;
       for (i = 0; i < 7; i++) {
         var x = 40 + r() * 430, y = 40 + r() * 430;
@@ -100,7 +108,7 @@
         g.fillStyle = gr; g.fillRect(0, y, S, 32);
         g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(Math.floor(r() * S), y, 2, 32);
       }
-      for (var i = 0; i < 10; i++) puff(g, r() * S, r() * S, 40, '80,70,60', 0.15);
+      for (var i = 0; i < 14; i++) (function (x, y) { tiled(S, x, y, 50, function (a, b) { puff(g, a, b, 50, '80,70,60', 0.2); }); })(r() * S, r() * S);
       grain(g, S, 10, r);
       return tex(T, c);
     });
@@ -171,6 +179,81 @@
     });
   }
 
+  function hairTex(T) {
+    return once('hair', function () {
+      var S = 128, c = canvas(S), g = c.getContext('2d'), r = rnd(16);
+      g.fillStyle = '#e0e0e0'; g.fillRect(0, 0, S, S);
+      for (var i = 0; i < 60; i++) { g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.5)'; g.fillRect(r() * S, 0, 1 + r() * 3, S); }
+      return tex(T, c);
+    });
+  }
+
+  function grimeTex(T) {
+    return once('grime', function () {
+      var S = 128, c = canvas(S), g = c.getContext('2d'), r = rnd(17);
+      g.fillStyle = '#f0f0f0'; g.fillRect(0, 0, S, S);
+      for (var i = 0; i < 12; i++) (function (x, y) { tiled(S, x, y, 36, function (a, b) { puff(g, a, b, 36, '50,35,25', 0.3); }); })(r() * S, r() * S);
+      g.strokeStyle = 'rgba(40,30,25,0.5)'; g.lineWidth = 2;
+      for (i = 0; i < 5; i++) { var x = r() * S, y = r() * S; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 14, y + 5); g.lineTo(x + 8, y + 12); g.stroke(); }
+      return tex(T, c);
+    });
+  }
+
+  function flashTex(T) {
+    return once('flash', function () {
+      var c = canvas(128), g = c.getContext('2d'), r = rnd(18);
+      puff(g, 64, 64, 50, '255,255,255', 0.8);
+      g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath();
+      for (var i = 0; i < 20; i++) { var a = i / 20 * TAU, d = i % 2 ? 12 : 36 + r() * 26; g.lineTo(64 + Math.cos(a) * d, 64 + Math.sin(a) * d); }
+      g.fill();
+      return tex(T, c, true);
+    });
+  }
+
+  // Lumpy smoke puff with soft edges.
+  function smokeTex(T) {
+    return once('smoke', function () {
+      var c = canvas(256), g = c.getContext('2d'), r = rnd(19);
+      for (var i = 0; i < 26; i++) { var a = r() * TAU, d = r() * 55; puff(g, 128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 35 + r() * 35, '255,255,255', 0.32); }
+      return tex(T, c, true);
+    });
+  }
+
+  // Fog bank whose lower edge fades out before it meets the ground.
+  function mistTex(T) {
+    return once('mist', function () {
+      var c = canvas(256), g = c.getContext('2d'), r = rnd(20);
+      for (var i = 0; i < 30; i++) puff(g, 70 + r() * 116, 90 + r() * 60, 40 + r() * 30, '255,255,255', 0.3);
+      g.globalCompositeOperation = 'destination-in';
+      var gr = g.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.45, 'rgba(0,0,0,1)'); gr.addColorStop(0.6, 'rgba(0,0,0,1)'); gr.addColorStop(0.8, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+      return tex(T, c, true);
+    });
+  }
+
+  // Distant skyline silhouette strip.
+  function skylineTex(T) {
+    return once('skyline', function () {
+      var W = 2048, H = 256, c = canvas(W, H), g = c.getContext('2d'), r = rnd(33), x, i;
+      function layer(col, fn) { g.fillStyle = col; fn(); g.fillRect(0, H - 40, W, 40); }
+      layer('#b8b8b8', function () {
+        g.beginPath(); g.moveTo(0, H);
+        for (x = 0; x <= W; x += 16) g.lineTo(x, H - 70 - 25 * Math.sin(x / W * TAU * 3) - 12 * Math.sin(x / W * TAU * 11));
+        g.lineTo(W, H); g.fill();
+        for (i = 0; i < 26; i++) { var bx = 300 + r() * 500 + (i > 13 ? 900 : 0), bw = 24 + r() * 40, bh = 70 + r() * 130; g.fillRect(bx, H - bh, bw, bh); if (r() < 0.3) g.fillRect(bx + bw / 2, H - bh - 25, 3, 25); }
+      });
+      layer('#8a8a8a', function () {
+        for (i = 0; i < 260; i++) {
+          var tx = r() * W, tr = 10 + r() * 18, ty = H - 45 - r() * 25;
+          [-W, 0, W].forEach(function (o) { g.beginPath(); g.arc(tx + o, ty, tr, 0, TAU); g.fill(); });
+        }
+      });
+      var t = tex(T, c); t.wrapT = T.ClampToEdgeWrapping;
+      return t;
+    });
+  }
+
   function leaf(g, x, y, len, ang, col) {
     g.save(); g.translate(x, y); g.rotate(ang);
     g.fillStyle = col; g.beginPath(); g.moveTo(0, 0);
@@ -182,11 +265,12 @@
   function leafTex(T) {
     return once('leaf', function () {
       var S = 256, c = canvas(S), g = c.getContext('2d'), r = rnd(21);
-      for (var i = 0; i < 190; i++) {
-        var a = r() * TAU, d = Math.sqrt(r()) * 88;
+      for (var i = 0; i < 260; i++) {
+        var a = r() * TAU, d = Math.sqrt(r()) * 92;
         var x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d;
         var v = Math.floor(150 + (1 - y / S) * 70 + r() * 35);
-        leaf(g, x, y, 30 + r() * 14, a + (r() - 0.5) * 1.5, 'rgb(' + v + ',' + v + ',' + (v - 15) + ')');
+        leaf(g, x, y, 26 + r() * 14, a + (r() - 0.5) * 1.5, 'rgb(' + v + ',' + v + ',' + (v - 15) + ')');
+        leaf(g, x, y, 14, a, 'rgba(255,255,240,0.25)');
       }
       return tex(T, c, true);
     });
@@ -204,10 +288,10 @@
   function tuftTex(T) {
     return once('tuft', function () {
       var S = 128, c = canvas(S), g = c.getContext('2d'), r = rnd(23);
-      for (var i = 0; i < 22; i++) {
-        var x = 20 + r() * 88, h = 50 + r() * 70, lean = (x - 64) * 0.8 + (r() - 0.5) * 20, v = 150 + Math.floor(r() * 100);
+      for (var i = 0; i < 34; i++) {
+        var x = 14 + r() * 100, h = 50 + r() * 74, lean = (x - 64) * 0.6 + (r() - 0.5) * 24, v = 150 + Math.floor(r() * 100);
         g.fillStyle = 'rgb(' + v + ',' + v + ',' + (v - 20) + ')';
-        g.beginPath(); g.moveTo(x - 5, S); g.quadraticCurveTo(x, S - h * 0.6, x + lean, S - h); g.quadraticCurveTo(x + 4, S - h * 0.5, x + 5, S); g.fill();
+        g.beginPath(); g.moveTo(x - 6, S); g.quadraticCurveTo(x, S - h * 0.6, x + lean, S - h); g.quadraticCurveTo(x + 4, S - h * 0.5, x + 5, S); g.fill();
       }
       return tex(T, c, true);
     });
@@ -240,8 +324,8 @@
 
   // ---- sky ----------------------------------------------------------------------------------
   var MOODS = {
-    clear: { top: 0x3f7fc4, mid: 0x8fc0e6, hor: 0xd8e6ea, cloud: 0xffffff, cloudA: 0.95 },
-    haze: { top: 0x8e807c, mid: 0xb89c90, hor: 0x9c6656, cloud: 0xe0c8b8, cloudA: 0.6 },
+    clear: { top: 0x2f72c4, mid: 0x86bce8, hor: 0xd4e4ec, cloud: 0xffffff, cloudA: 0.95 },
+    haze: { top: 0x9a8a84, mid: 0xc4a898, hor: 0x9a5e50, cloud: 0xe8d0c0, cloudA: 0.7 },
     rain: { top: 0x5a6470, mid: 0x7c848c, hor: 0x8c9094, cloud: 0xa0a6ac, cloudA: 0.8 },
     night: { top: 0x070a18, mid: 0x141a30, hor: 0x2a2c40, cloud: 0x3a4058, cloudA: 0.5 }
   };
@@ -258,7 +342,10 @@
     var sun = new T.Sprite(new T.SpriteMaterial({ map: softTex(T), color: 0xfff0d0, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.7 }));
     sun.position.set(160, 230, 100); sun.scale.set(160, 160, 1); sun.renderOrder = -8;
     mesh.add(sun);
-    mesh.userData = { clouds: clouds, sun: sun, cur: null };
+    var line = new T.Mesh(new T.CylinderGeometry(360, 360, 110, 48, 1, true), new T.MeshBasicMaterial({ map: skylineTex(T), transparent: true, side: T.BackSide, depthWrite: false, fog: false }));
+    line.position.y = 32; line.renderOrder = -7; line.frustumCulled = false;
+    mesh.add(line);
+    mesh.userData = { clouds: clouds, sun: sun, line: line, cur: null };
     return mesh;
   }
 
@@ -283,6 +370,8 @@
         col.setXYZ(i, tmp.r, tmp.g, tmp.b);
       }
       col.needsUpdate = true;
+      u.line.material.color.copy(cur.hor).lerp(tmp.setHex(0x40506a), mood === 'clear' ? 0.35 : 0.12);
+      u.line.material.opacity = mood === 'clear' ? 0.8 : 0.6;
       u.clouds.material.color.copy(cur.cloud); u.clouds.material.opacity = cur.a;
       u.sun.material.opacity = mood === 'clear' ? 0.7 : mood === 'haze' ? 0.35 : 0;
     }
@@ -293,6 +382,6 @@
   A.view.lookKit = {
     grassTex: grassTex, roadTex: roadTex, walkTex: walkTex, sidingTex: sidingTex, roofTex: roofTex, brickTex: brickTex,
     barkTex: barkTex, woodTex: woodTex, clothTex: clothTex, leafTex: leafTex, leafFillTex: leafFillTex, tuftTex: tuftTex,
-    softTex: softTex, skyDome: skyDome, updateSky: updateSky, MOODS: MOODS
+    softTex: softTex, hairTex: hairTex, grimeTex: grimeTex, flashTex: flashTex, smokeTex: smokeTex, mistTex: mistTex, skyDome: skyDome, updateSky: updateSky, MOODS: MOODS
   };
 })(globalThis);

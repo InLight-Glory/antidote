@@ -70,6 +70,7 @@
     "src/view/render/weatherFx.js",
     "src/view/render/meshKit.js",
     "src/view/render/lookKit.js",
+    "src/view/render/atmosFx.js",
     "src/view/render/styleKit.js",
     "src/view/render/weaponKit.js",
     "src/view/render/worldKit.js",

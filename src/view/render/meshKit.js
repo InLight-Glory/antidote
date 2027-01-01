@@ -200,6 +200,8 @@
     return parent;
   }
 
+  var LIGHT = { value: 1 };
+
   // Soft rim light and wrapped diffuse so characters read like painted animation models.
   function toon(T, color, o) {
     o = o || {};
@@ -209,16 +211,22 @@
     });
     var rim = (o.rim == null ? 0.22 : o.rim).toFixed(3);
     var wrap = (o.wrap == null ? 0.16 : o.wrap).toFixed(3);
+    var aura = { value: new T.Color(0, 0, 0) };
+    mat.userData.aura = aura.value;
     mat.onBeforeCompile = function (sh) {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      sh.uniforms.auraCol = aura;
+      sh.uniforms.lightLevel = LIGHT;
+      sh.fragmentShader = 'uniform vec3 auraCol;\nuniform float lightLevel;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\n' +
         'float rimF = 1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);\n' +
-        'totalEmissiveRadiance += diffuseColor.rgb * ' + wrap + ' + mix(diffuseColor.rgb, vec3(1.0, 0.86, 0.74), 0.45) * pow(rimF, 3.0) * ' + rim + ';');
+        'float upF = clamp(vNormal.y * 0.5 + 0.5, 0.0, 1.0);\n' +
+        'totalEmissiveRadiance += (diffuseColor.rgb * ' + wrap + ' * (0.7 + 0.5 * upF) + mix(diffuseColor.rgb, vec3(1.0, 0.86, 0.74), 0.45) * pow(rimF, 3.0) * ' + rim + ') * lightLevel;\n' +
+        'totalEmissiveRadiance += auraCol * (0.12 + 1.6 * pow(rimF, 2.2));');
     };
     mat.customProgramCacheKey = function () { return 'toon' + rim + wrap; };
     return mat;
   }
 
   A.view = A.view || {};
-  A.view.meshKit = { rng: rng, clamp: clamp, lerp: lerp, sstep: sstep, spline: spline, grid: grid, loft: loft, tube: tube, blob: blob, profile: profile, batch: batch, attach: attach, toon: toon, spow: spow };
+  A.view.meshKit = { rng: rng, clamp: clamp, lerp: lerp, sstep: sstep, spline: spline, grid: grid, loft: loft, tube: tube, blob: blob, profile: profile, batch: batch, attach: attach, toon: toon, spow: spow, light: LIGHT };
 })(globalThis);

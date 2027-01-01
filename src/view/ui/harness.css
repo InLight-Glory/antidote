@@ -230,4 +230,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .hud-toasts { bottom: 130px; }
 .help-open .hud-tip { bottom: 190px; }
 .help-open .hud-toasts { bottom: 270px; }
-.hud-quest { top: 160px; }
+.hud-rail { position: absolute; top: 14px; right: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.hud-rail > div { position: static; }
+.hud-alerts:empty { display: none; }
+.hud:not(.help-open) .hud-info .dbg { display: none; }
+.hud:not(.help-open)::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(20,8,6,0.38) 100%); }

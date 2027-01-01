@@ -56,6 +56,7 @@
       g.userData.center = { x: view.cx * S + S / 2, z: view.cz * S + S / 2 };
       scene.add(g);
       chunks[key] = g;
+      atmos.invalidate();
       solidsByChunk[key] = extra.solids;
     }
 
@@ -83,6 +84,16 @@
 
     var rig = A.view.cameraRig.create(camera, { ground: groundY, solidsNear: solidsNear });
     var rain = A.view.weatherFx.create(T, scene);
+    var CS = A.dataApi.bal('world.chunkSize'), MODS = A.dataApi.balance().base.modules;
+    function grassBlocked(x, z) {
+      if (world.onStreet(x, z) || x * x + z * z < 30) return true;
+      for (var id in MODS) if (Math.abs(x - MODS[id].x) < 2.2 && Math.abs(z - MODS[id].z) < 2.2) return true;
+      var ch = chunks[Math.floor(x / CS) + ',' + Math.floor(z / CS)];
+      var bl = ch ? ch.userData.blockers : [];
+      for (var i = 0; i < bl.length; i++) { var dx = x - bl[i][0], dz = z - bl[i][1], rr = bl[i][2] * 0.75; if (dx * dx + dz * dz < rr * rr) return true; }
+      return false;
+    }
+    var atmos = A.view.atmosFx.create(T, scene, groundY, { lite: software && !renderer.shadowMap.enabled, blocked: grassBlocked, groundColor: world.groundColor });
     var actors = A.view.actors.create(T, scene, camera, { ground: groundY });
     var mapLayer = A.view.mapLayer.create(T, scene, { ground: groundY });
     var raycaster = new T.Raycaster();
@@ -168,7 +179,8 @@
       holder.position.set(0, -0.5, -0.02);
       holder.rotation.x = -Math.PI / 2 + 0.3;
       holder.scale.setScalar(1.5);
-      built.armR.add(holder);
+      holder.position.y = 0.21 - 0.5;
+      built.elbowR.add(holder);
       var guns = {};
       ['tranq', 'baton', 'purge'].forEach(function (k) {
         guns[k] = A.view.weaponKit.make(T, k);
@@ -177,7 +189,7 @@
         holder.add(guns[k]);
       });
       g.add(crown, blob);
-      g.userData = { crown: crown, guns: guns, kit: built, lx: p.x, lz: p.z, speed: 0 };
+      g.userData = { crown: crown, guns: guns, holder: holder, lift: 0.5, crouch: 0, kit: built, lx: p.x, lz: p.z, speed: 0 };
       scene.add(g);
       avatars[p.id] = g;
       return g;
@@ -187,22 +199,39 @@
       var moved = Math.sqrt((p.x - u.lx) * (p.x - u.lx) + (p.z - u.lz) * (p.z - u.lz));
       u.lx = p.x; u.lz = p.z;
       if (dt > 0) u.speed += (Math.min(8, moved / dt) - u.speed) * Math.min(1, dt * 12);
-      var sw = kit.animate(dt, u.speed);
+      u.crouch += ((p.stance === 'crouch' ? 1 : 0) - u.crouch) * Math.min(1, dt * 12);
+      var sw = kit.animate(dt, u.speed, u.crouch * 1.3 + 0.06);
       var pitch = sp ? Math.max(-0.8, Math.min(0.8, sp.pitch || 0)) : 0;
       var wk = p.weapon || 'tranq';
-      kit.head.rotation.x = pitch * 0.5;
-      kit.upper.rotation.x = -0.08 * Math.min(1, u.speed / 5);
-      if (!showGun) { kit.armR.rotation.set(sw * 0.5, 0, 0.12); kit.armL.rotation.set(-sw * 0.5, 0, -0.12); }
-      else if (wk === 'baton') { kit.armR.rotation.set(0.6 + sw * 0.2, 0, 0.15); kit.armL.rotation.set(-sw * 0.5, 0, -0.12); }
-      else {
-        var lift = (sp && sp.aim) || (sp && sp.fireCd > 0) ? 1.5 : 0.85;
-        kit.armR.rotation.order = 'YXZ'; kit.armL.rotation.order = 'YXZ';
-        kit.armR.rotation.x += (lift + pitch * 0.8 - kit.armR.rotation.x) * Math.min(1, dt * 14);
-        kit.armR.rotation.y = 0.12; kit.armR.rotation.z = 0;
-        kit.armL.rotation.set(wk === 'purge' ? kit.armR.rotation.x : -sw * 0.5, wk === 'purge' ? -0.6 : 0, wk === 'purge' ? 0 : -0.12);
+      var run = Math.min(1, u.speed / 5), lean = 0.12 * run + 0.3 * u.crouch;
+      kit.hips.rotation.x = -lean;
+      kit.head.rotation.x = pitch * 0.5 + lean * 0.8;
+      kit.head.rotation.y = -kit.hips.rotation.y * 0.8;
+      kit.armR.rotation.order = 'YXZ'; kit.armL.rotation.order = 'YXZ';
+      u.holder.rotation.x = -Math.PI / 2 + 0.3;
+      var eb = 0.25 + run * 0.8;
+      if (!showGun) {
+        kit.armR.rotation.set(sw * 0.5 + lean, 0, 0.12); kit.armL.rotation.set(-sw * 0.5 + lean, 0, -0.12);
+        kit.elbowR.rotation.x = kit.elbowL.rotation.x = eb;
+      } else if (wk === 'baton') {
+        kit.armR.rotation.set(0.3 + sw * 0.2 + lean, 0, 0.15); kit.armL.rotation.set(-sw * 0.5 + lean, 0, -0.12);
+        kit.elbowR.rotation.x = 0.9; kit.elbowL.rotation.x = eb;
+        u.holder.rotation.x = -Math.PI / 2 - 0.3;
+      } else {
+        var hot = (sp && sp.aim) || (sp && sp.fireCd > 0);
+        u.lift += ((hot ? 1 : 0) - u.lift) * Math.min(1, dt * (hot ? 18 : 4));
+        var aim = 0.75 + (0.8 + pitch * 0.8) * u.lift + lean;
+        var bend = 0.75 - 0.6 * u.lift;
+        kit.armR.rotation.set(aim - bend, 0.15 + 0.15 * u.lift, 0);
+        kit.elbowR.rotation.x = bend;
+        u.holder.rotation.x = -Math.PI / 2;
+        if (wk === 'purge' || u.lift > 0.3) {
+          kit.armL.rotation.set(aim - bend - 0.1, -0.75, 0);
+          kit.elbowL.rotation.x = bend + 0.25;
+        } else { kit.armL.rotation.set(-sw * 0.5 + lean, 0, -0.12); kit.elbowL.rotation.x = eb; }
       }
       u.crown.rotation.y = t / 600;
-      u.crown.position.y = 2.12 + Math.sin(t / 400) * 0.03;
+      u.crown.position.y = 2.12 - u.crouch * 0.3 + Math.sin(t / 400) * 0.03;
     }
     var markGeo = new T.CylinderGeometry(0.15, 0.15, 6, 6);
     var markMeshes = [];
@@ -228,7 +257,7 @@
         g.position.set(p.x, sp ? sp.y : groundY(p.x, p.z), p.z);
         g.rotation.y = sp ? sp.yaw : 0;
         var s = ap && ap.mode === 'map' ? 5 : 1;
-        g.scale.set(s, s * (p.stance === 'crouch' ? 0.65 : 1), s);
+        g.scale.set(s, s, s);
         g.userData.crown.visible = p.leader && vm.players.length > 1;
         var guns = g.userData.guns;
         var showGun = !sp || sp.mode === 'field';
@@ -266,7 +295,8 @@
       haze += (hazeT - haze) * (hazeInit ? Math.min(1, dt * 1.5) : 1);
       hazeInit = true;
       var wet = w.intensity;
-      hemi.intensity = (day ? 0.72 : 0.4) * (1 - 0.1 * wet);
+      A.view.meshKit.light.value = day ? 1 : 0.5;
+      hemi.intensity = (day ? 0.72 : 0.45) * (1 - 0.1 * wet);
       hemi.color.copy(day ? hemiDay : hemiNight).lerp(hemiHaze, day ? haze * 0.7 : 0);
       sun.intensity = (day ? 1.05 - 0.3 * haze : 0.25) * (1 - 0.5 * wet);
       sun.color.copy(day ? sunDay : sunNight).lerp(sunHaze, day ? haze : 0);
@@ -289,12 +319,13 @@
         if (kind === 'map') { scene.fog.near = camH + 250; scene.fog.far = camH + 500; }
         else if (kind === 'defense') { scene.fog.near = camH + 40; scene.fog.far = camH + 180; }
         else if (kind) {
-          scene.fog.near = Math.min(w.fogNear, 35 - 27 * haze);
-          scene.fog.far = Math.min(w.fogFar, 115 - 50 * haze);
+          scene.fog.near = Math.min(w.fogNear, 35 - 31 * haze);
+          scene.fog.far = Math.min(w.fogFar, 115 - 60 * haze);
           far = scene.fog.far;
         }
         var field = kind === 'first' || kind === 'third';
-                if (field) {
+        atmos.update(dt, camera.position, field && worldSeed !== null, haze, scene.fog.color, day);
+        if (field) {
           // Snap to whole metres to limit shadow shimmer.
           sun.target.position.set(Math.round(player.x), 0, Math.round(player.z));
           sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 80);

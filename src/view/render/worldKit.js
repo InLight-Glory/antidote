@@ -102,11 +102,11 @@
       var span = 0;
       blobs.forEach(function (q) { span = Math.max(span, Math.abs(q[1] - cy) + q[3]); });
       function col(x, y, z) {
-        var t = K.clamp(0.5 + (y - cy) / (span * 1.6), 0, 1);
+        var t = K.clamp(0.5 + (y - cy) / (span * 1.5), 0, 1);
         return tmpC.setHex(lo).lerp(tmpD.setHex(hi), t);
       }
       blobs.forEach(function (q, bi) {
-        var core = K.grid(T, 10, 7, function (u, v) {
+        var core = K.grid(T, 8, 6, function (u, v) {
           var a = u * TAU, p = (v - 0.5) * Math.PI, n = 1 + 0.12 * Math.sin(a * 3 + bi) * Math.cos(p * 4 + bi * 2);
           return [q[0] + Math.cos(a) * Math.cos(p) * q[3] * 0.72 * n, q[1] + Math.sin(p) * q[3] * 0.62 * n, q[2] - Math.sin(a) * Math.cos(p) * q[3] * 0.72 * n, u * 3, v * 2];
         });
@@ -120,7 +120,8 @@
           var s = q[3] * (0.7 + r() * 0.3);
           var pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (o) { return [c.x + (t1.x * o[0] + t2.x * o[1]) * s, c.y + (t1.y * o[0] + t2.y * o[1]) * s, c.z + (t1.z * o[0] + t2.z * o[1]) * s]; });
           var nrm = new T.Vector3(c.x - cx, (c.y - cy) * 1.3 + 0.4, c.z - cz).normalize();
-          var jit = 0.88 + r() * 0.24;
+          var jit = (0.85 + r() * 0.25) * (0.8 + 0.3 * (d.y * 0.5 + 0.5));
+          nrm.lerp(d, 0.35).normalize();
           b.add('leaf', quad(pts, null, [nrm.x, nrm.y, nrm.z]), function (x, y, z, nx, ny, nz, out) { out.copy(col(x, y, z)).multiplyScalar(jit); });
         }
       });
@@ -130,14 +131,14 @@
       return bake(function (b) {
         var r = K.rng(seed), bark = grad(0x4a3628, 0x7a5c44, 0, 3);
         b.add('bark', K.tube(T, [[0, -0.4, 0, 0.42], [0, 0.3, 0, 0.28], [0.08, 1.6, 0, 0.22], [-0.05, 3.0, 0.05, 0.18], [0, 4.2, 0, 0.1]], { seg: 9, rows: 8, up: [0, 0, 1] }), bark);
-        var blobs = [[0, 5.0, 0, 1.7]];
-        for (var i = 0; i < 5; i++) {
-          var a = i / 5 * TAU + r() * 0.6, d = 1.3 + r() * 0.5, y = 4.0 + r() * 0.9;
+        var blobs = [[0, 5.2, 0, 1.9], [0.7, 6.0, 0.3, 1.2], [-0.6, 5.8, -0.5, 1.2]];
+        for (var i = 0; i < 6; i++) {
+          var a = i / 6 * TAU + r() * 0.6, d = 1.5 + r() * 0.6, y = 3.9 + r() * 1.0;
           var x = Math.cos(a) * d, z = Math.sin(a) * d;
           b.add('bark', K.tube(T, [[0, 2.4 + r() * 0.5, 0, 0.15], [x * 0.5, 3.3, z * 0.5, 0.1], [x, y, z, 0.04]], { seg: 5, rows: 4, up: [0, 1, 0] }), bark);
-          blobs.push([x, y + 0.2, z, 1.15 + r() * 0.35]);
+          blobs.push([x, y + 0.2, z, 1.3 + r() * 0.4]);
         }
-        foliage(b, r, blobs, 12, lo, hi);
+        foliage(b, r, blobs, 11, lo, hi);
       });
     }
 
@@ -188,7 +189,7 @@
       for (var i = 0; i < 6; i++) b.add('flat', sphL, i % 2 ? 0xf4e8a0 : 0xf0f0f0, (r() - 0.5) * 1.2, 0.25 + r() * 0.15, (r() - 0.5) * 1.2, { s: [0.07, 0.04, 0.07] });
     });
 
-    var OAKS = [oak(1, 0x2e5224, 0x8cb04a), oak(2, 0x34582a, 0xa4b84c), oak(3, 0x2a4a2a, 0x78a850)];
+    var OAKS = [oak(1, 0x24481e, 0x94bc4c), oak(2, 0x2c4c22, 0xaec050), oak(3, 0x20422a, 0x7cb054)];
     var AUTUMN = [oak(4, 0x5a3020, 0xc8783a), oak(5, 0x4a3a24, 0xa89048)];
     var PINES = [pine(1), pine(2)];
     var BUSHES = [bush(7, 0x2c4a24, 0x7aa048), bush(8, 0x34502a, 0x90a850)];
@@ -198,7 +199,8 @@
     function carT(paint, kind) {
       return bake(function (b) {
         var len = kind ? 2.3 : 2.15;
-        b.add('gloss', K.profile(T, [[-len, 0.35], [-len, 0.75], [-len + 0.15, 0.92], [-1.0, 1.0], [1.3, 1.0], [len, 0.95], [len, 0.35]], 1.85, 0.1), paint);
+        var dusty = grad(new T.Color(paint).lerp(new T.Color(0x6a5040), 0.6), paint, 0.35, 1.0);
+        b.add('gloss', K.profile(T, [[-len, 0.35], [-len, 0.75], [-len + 0.15, 0.92], [-1.0, 1.0], [1.3, 1.0], [len, 0.95], [len, 0.35]], 1.85, 0.1), dusty);
         var cab = kind ? [[-1.05, 0.98], [-0.45, 1.6], [1.9, 1.6], [2.15, 0.98]] : [[-1.05, 0.98], [-0.4, 1.5], [0.8, 1.5], [1.45, 0.98]];
         b.add('gloss', K.profile(T, cab, 1.6, 0.06), 0x2a3440);
         var r0 = cab[1][0], r1 = cab[2][0], ry = cab[1][1];
@@ -214,7 +216,7 @@
             cyl(b, 'flat', 0x1c1c1e, 0.36, 0.28, s * 0.84, 0.36, z, [0, 0, Math.PI / 2]);
             cyl(b, 'gloss', 0xb0b4b8, 0.21, 0.3, s * 0.84, 0.36, z, [0, 0, Math.PI / 2]);
           });
-          rb(b, 'glow', 0xfff0c8, 0.4, 0.14, 0.08, s * 0.6, 0.72, -len - 0.1);
+          rb(b, 'gloss', 0xd8d0b8, 0.4, 0.14, 0.08, s * 0.6, 0.72, -len - 0.1);
           rb(b, 'glow', 0xc02820, 0.42, 0.14, 0.08, s * 0.6, 0.8, len + 0.1);
         });
         rb(b, 'flat', 0x2a2a2c, 1.95, 0.2, 0.3, 0, 0.4, -len - 0.02);
@@ -223,11 +225,37 @@
         box(b, 'flat', 0xe8e4d8, 0.4, 0.16, 0.04, 0, 0.66, len + 0.11);
       });
     }
-    var CARS = [carT(0x8a2a26, 0), carT(0x2e4a6e, 1), carT(0xb8b4aa, 0), carT(0x3a4a3a, 0), carT(0x6a6e74, 1), carT(0xa88a40, 0)];
+    function vanT(paint) {
+      return bake(function (b) {
+        b.add('gloss', K.profile(T, [[-2.5, 0.4], [-2.5, 1.0], [-2.1, 1.2], [-1.6, 2.2], [2.5, 2.25], [2.5, 0.4]], 2.0, 0.1), grad(0x6a5a4a, paint, 0.4, 1.3));
+        box(b, 'gloss', 0x2a3440, 1.7, 0.75, 0.08, 0, 1.7, -1.95, [0.46, 0, 0]);
+        [-1, 1].forEach(function (s) {
+          box(b, 'gloss', 0x2a3440, 0.04, 0.6, 0.8, s * 1.01, 1.7, -1.2);
+          box(b, 'flat', 0x8a3a2a, 0.04, 0.25, 3.0, s * 1.01, 1.3, 0.8);
+          [-1.6, 1.6].forEach(function (z) {
+            cyl(b, 'flat', 0x1c1c1e, 0.4, 0.3, s * 0.92, 0.4, z, [0, 0, Math.PI / 2]);
+            cyl(b, 'gloss', 0xa0a4a8, 0.22, 0.32, s * 0.92, 0.4, z, [0, 0, Math.PI / 2]);
+          });
+          rb(b, 'gloss', 0xd8d0b8, 0.4, 0.18, 0.08, s * 0.65, 0.85, -2.6);
+          rb(b, 'glow', 0xc02820, 0.18, 0.4, 0.08, s * 0.85, 1.0, 2.6);
+        });
+        rb(b, 'flat', 0x2a2a2c, 2.1, 0.22, 0.3, 0, 0.45, -2.55);
+        rb(b, 'flat', 0x2a2a2c, 2.1, 0.22, 0.3, 0, 0.45, 2.55);
+        box(b, 'flat', 0x1a1a1a, 0.03, 1.6, 0.04, 0, 1.35, 2.61);
+      });
+    }
+    var CARS = [carT(0x8a2a26, 0), carT(0x2e4a6e, 1), carT(0xb8b4aa, 0), carT(0x3a4a3a, 0), carT(0x6a6e74, 1), carT(0xa88a40, 0), vanT(0xc8c4b8), vanT(0x5a6a7a)];
 
     // ---- buildings ----
+    var worn = 0;
     function windowAt(b, x, y, z, w, h, ry, lit, shutter) {
       b.push(x, y, z, { r: [0, ry, 0] });
+      var pick = worn ? ((x * 7.3 + y * 3.1 + z * 5.7 + worn * 91) % 1 + 1) % 1 : 1;
+      if (pick < 0.3) {
+        for (var n = 0; n < 4; n++) box(b, 'wood', n % 2 ? 0x9a7a58 : 0x86684a, w + 0.4, 0.22, 0.05, 0, -h * 0.38 + n * h * 0.26, 0.18, [0, 0, (n % 2 ? 0.12 : -0.1) * (1 + pick)]);
+      } else if (pick < 0.45) {
+        box(b, 'flat', 0x14100e, w, h, 0.03, 0, 0, 0.105);
+      }
       box(b, 'flat', 0xeee8dc, w + 0.2, h + 0.2, 0.1, 0, 0, 0.03);
       box(b, lit ? 'glow' : 'gloss', lit ? 0xe8b870 : 0x34485a, w, h, 0.06, 0, 0, 0.07);
       if (!lit) box(b, 'gloss', 0x5a7488, w * 0.9, h * 0.35, 0.02, 0, h * 0.25, 0.1);
@@ -260,7 +288,8 @@
       box(b, 'flat', 0x3a3434, w + over * 2 + 0.05, 0.14, 0.3, 0, y + rise + 0.16, 0);
     }
     function walls(b, key, c, w, h, d) {
-      box(b, key, c, w, h, d, 0, h / 2, 0);
+      var dirty = new T.Color(c).lerp(new T.Color(0x5a4a40), worn ? 0.45 : 0.15);
+      box(b, key, grad(dirty, c, -h / 2, h * 0.2), w, h, d, 0, h / 2, 0);
       box(b, 'brick', 0x9a948c, w + 0.2, 3.4, d + 0.2, 0, -1.3, 0);
       [-1, 1].forEach(function (i) { [-1, 1].forEach(function (j) { box(b, 'flat', 0xeee8dc, 0.18, h, 0.18, i * w / 2, h / 2, j * d / 2); }); });
     }
@@ -305,6 +334,66 @@
       }
     }
 
+    // Flat-roofed brick block with a shop front, awning and rooftop clutter.
+    function shop(b, w, d, floors, v) {
+      var h = 3.6 + floors * 3, c = [0xb87a62, 0xa89888, 0x8a7a78, 0xc0a080][Math.floor(v * 40) % 4];
+      var acc = [0x7a2e2a, 0x2e5a4a, 0x2e4a6a, 0x8a6a2a][Math.floor(v * 77) % 4];
+      walls(b, 'brick', c, w, h, d);
+      box(b, 'flat', 0x8a847c, w + 0.5, 0.4, d + 0.5, 0, h + 0.1, 0);
+      box(b, 'flat', 0x3a3838, w - 0.3, 0.1, d - 0.3, 0, h + 0.32, 0);
+      box(b, 'flat', 0x9a948a, w + 0.2, 0.25, d + 0.2, 0, 3.6, 0);
+      box(b, 'flat', 0x2a2a2c, w - 0.8, 2.6, 0.1, 0, 1.4, d / 2 + 0.03);
+      var shut = v > 0.5;
+      box(b, shut ? 'siding' : 'gloss', shut ? 0x8a8c8e : 0x2c3a46, w * 0.55, 2.1, 0.08, -w * 0.14, 1.5, d / 2 + 0.08);
+      doorAt(b, w * 0.3, d / 2 + 0.05, acc, false);
+      box(b, 'flat', acc, w - 0.6, 0.7, 0.2, 0, 3.1, d / 2 + 0.12);
+      for (var i = 0; i < 7; i++) if ((i * 7 + Math.floor(v * 10)) % 4) box(b, i % 3 ? 'flat' : 'glow', 0xe8d8b0, 0.35, 0.38, 0.05, -1.8 + i * 0.6, 3.1, d / 2 + 0.24);
+      for (i = 0; i < 8; i++) box(b, 'flat', i % 2 ? 0xd8d0c0 : acc, (w - 1) / 8, 0.08, 1.5, -(w - 1) / 2 + (i + 0.5) * (w - 1) / 8, 2.6, d / 2 + 0.75, [0.3, 0, 0]);
+      for (var f = 0; f < floors; f++) for (i = -1; i <= 1; i++) {
+        windowAt(b, i * w * 0.3, 5.1 + f * 3, d / 2, 1.0, 1.4, 0, (i + f + Math.floor(v * 9)) % 5 === 0, 0);
+        windowAt(b, i * w * 0.3, 5.1 + f * 3, -d / 2, 1.0, 1.4, Math.PI, false, 0);
+        if (i) windowAt(b, i * w / 2, 5.1 + f * 3, 0, 1.0, 1.4, i * Math.PI / 2, false, 0);
+      }
+      box(b, 'flat', 0x8a8e90, 1.5, 0.8, 1.2, w * 0.2, h + 0.75, -1);
+      cyl(b, 'flat', 0x333333, 0.4, 0.1, w * 0.2, h + 1.18, -1);
+      if (v > 0.6) {
+        for (i = 0; i < 4; i++) box(b, 'flat', 0x3a3430, 0.12, 1.4, 0.12, -w * 0.22 + (i < 2 ? -0.6 : 0.6), h + 1, i % 2 ? -0.6 : 0.6);
+        cyl(b, 'wood', 0x8a6a50, 1.1, 1.8, -w * 0.22, h + 2.6, 0);
+        b.add('flat', coneG, 0x4a4440, -w * 0.22, h + 3.9, 0, { s: [1.25, 0.8, 1.25] });
+      } else cyl(b, 'gloss', 0x555555, 0.04, 3, -w * 0.3, h + 1.8, 1, null, true);
+    }
+
+    var trash = bake(function (b) {
+      [[0, 0, 0.38], [0.55, 0.2, 0.32], [0.2, 0.55, 0.28], [0.25, 0.2, 0.25]].forEach(function (q, i) {
+        b.add('gloss', sphL, i % 2 ? 0x2a3034 : 0x1e2422, q[0], q[2] * 0.8 + (i === 3 ? 0.4 : 0), q[1], { s: [q[2], q[2] * 0.95, q[2] * 0.9] });
+        b.add('flat', coneG, 0x222222, q[0], q[2] * 1.8 + (i === 3 ? 0.4 : 0), q[1], { s: [0.08, 0.15, 0.08] });
+      });
+    });
+    var bin = bake(function (b) {
+      rb(b, 'flat', 0x3a5a48, 0.6, 1.0, 0.7, 0, 0.5, 0);
+      box(b, 'flat', 0x2a3a30, 0.66, 0.08, 0.78, 0, 1.03, 0);
+      cyl(b, 'flat', 0x1a1a1a, 0.12, 0.66, 0, 0.12, -0.3, [0, 0, Math.PI / 2], true);
+    });
+    var rubble = bake(function (b) {
+      var r = K.rng(51);
+      for (var i = 0; i < 9; i++) { var s = 0.15 + r() * 0.3; box(b, 'flat', i % 3 ? 0x8a847c : 0x8a5040, s * 1.3, s * 0.7, s, (r() - 0.5) * 1.8, s * 0.25, (r() - 0.5) * 1.4, [r(), r() * 3, r()]); }
+      box(b, 'wood', 0x8a6a4a, 1.8, 0.06, 0.2, 0, 0.25, 0, [0, 0.5, 0.2]);
+    });
+    var litter = bake(function (b) {
+      var r = K.rng(52);
+      for (var i = 0; i < 6; i++) box(b, 'flat', [0xc8c0b0, 0x8a6a4a, 0x7a4a30][i % 3], 0.25, 0.02, 0.18, (r() - 0.5) * 2.5, 0.09, (r() - 0.5) * 2.5, [0.1, r() * 3, 0.1]);
+    });
+    var tire = bake(function (b) {
+      var g = new T.TorusGeometry(0.3, 0.13, 6, 12); g.rotateX(Math.PI / 2);
+      b.add('flat', g, 0x222224, 0, 0.13, 0); b.add('flat', g, 0x2a2a2c, 0.05, 0.38, 0.03);
+    });
+    var mailbox = bake(function (b) {
+      box(b, 'wood', 0x6a5040, 0.1, 1.1, 0.1, 0, 0.55, 0);
+      rb(b, 'gloss', 0x3a4a6a, 0.25, 0.25, 0.5, 0, 1.2, 0);
+      box(b, 'flat', 0xc03020, 0.03, 0.2, 0.05, 0.14, 1.35, 0);
+    });
+    var CLUTTER = [trash, bin, rubble, trash, tire];
+
     function fence(b, x0, z0, x1, z1, y, c) {
       var len = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(len / 0.4);
       b.push((x0 + x1) / 2, y, (z0 + z1) / 2, { r: [0, -Math.atan2(z1 - z0, x1 - x0), 0] });
@@ -345,6 +434,7 @@
 
     function poi(b, p, d) {
       var y = groundY(p.x, p.z), v = (A.rng.hashSeed(p.id) % 1000) / 1000;
+      worn = v + 0.01;
       b.push(p.x, y, p.z, { r: [0, p.rot, 0] });
       if (p.kind === 'shack') {
         house(b, d.w, d.d, 2.8, Math.max(1.2, d.h - 2.8), v, p.looted, false);
@@ -379,6 +469,7 @@
         gable(b, d.w - 0.6, d.d - 0.6, 9.4, 1.2, 'wood', 0x8a6a4a, 0x6a4a3a);
         sph(b, 'glow', 0xffd890, 0.18, 0.22, 0.18, 0, 9.0, 0);
       }
+      worn = 0;
       b.pop();
     }
 
@@ -512,9 +603,9 @@
     function groundColor(x, z, out) {
       var n = Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * 0.5 + Math.sin(z * 0.13 + x * 0.05) * 0.3 + Math.sin(x * 0.31 + z * 0.27) * 0.2;
       var d = Math.sqrt(x * x + z * z);
-      out.setHex(0x5e8a3a).lerp(tmpD.setHex(0x86a04a), K.clamp(n + 0.5, 0, 1));
+      out.setHex(0x56843a).lerp(tmpD.setHex(0x7c9a48), K.clamp(n * 0.7 + 0.5, 0, 1));
       var dry = K.sstep(HAVEN + 5, HAVEN + 45, d);
-      out.lerp(tmpD.setHex(n > 0 ? 0x8a7a50 : 0x6e6a44), dry * 0.75);
+      out.lerp(tmpD.setHex(0x6a6444).lerp(tmpC.setHex(0x8a7450), K.clamp(n + 0.5, 0, 1)), dry * 0.8);
       if (d < 7) out.lerp(tmpD.setHex(0x9a8464), K.sstep(6, 3, d + n) * 0.7);
       return out;
     }
@@ -569,7 +660,7 @@
       // Parked and abandoned cars.
       [[3.2, -15, 0], [-3.2, 15, Math.PI], [-3.2, -17, Math.PI], [3.2, 18, 0]].forEach(function (s, i) {
         var pick = r(), x = mx + s[0], z = mz + s[1] + (r() - 0.5) * 3, ci = Math.floor(r() * CARS.length);
-        if (pick > (i < 2 ? 0.8 : 0.35) || !clear(x, z, 2.2)) return;
+        if (pick > (i < 2 ? 0.9 : 0.55) || !clear(x, z, 2.2)) return;
         var tilt = Math.atan2(groundY(x, z - 2) - groundY(x, z + 2), 4);
         b.push(x, groundY(x, z) + 0.05, z, { r: [tilt, 0, 0] });
         stamp(b, CARS[ci], 0, 0, 0, { r: [0, s[2] + (r() - 0.5) * 0.25, 0] });
@@ -577,41 +668,96 @@
         shadow(b, x, z, 1.8, 3.2);
         blockers.push([x, z, 2.5]);
       });
-      if (r() < 0.5) { var cx = mx + 14, cz = mz - 3; if (clear(cx, cz, 2.2)) { stamp(b, CARS[Math.floor(r() * CARS.length)], cx, groundY(cx, cz) + 0.05, cz, { r: [0, Math.PI / 2 + (r() - 0.5) * 0.6, 0] }); shadow(b, cx, cz, 3.2, 1.8); } }
+      [[14, -3], [-16, 3.1], [19, 3.1]].forEach(function (s, i) {
+        var cx = mx + s[0], cz = mz + s[1];
+        if (r() < (i ? 0.4 : 0.7) && clear(cx, cz, 2.2)) {
+          b.push(cx, groundY(cx, cz) + 0.05, cz, { r: [0, 0, Math.atan2(groundY(cx + 2, cz) - groundY(cx - 2, cz), 4)] });
+          stamp(b, CARS[Math.floor(r() * CARS.length)], 0, 0, 0, { r: [0, Math.PI / 2 + (r() - 0.5) * 0.6, 0] });
+          b.pop(); shadow(b, cx, cz, 3.2, 1.8); blockers.push([cx, cz, 2.5]);
+        }
+      });
       if (r() < 0.4 && clear(mx - 15, mz + 1.5, 2)) { barrier(b, mx - 15, mz + 1.5, Math.PI / 2 + 0.2); cone(b, mx - 13, mz - 0.5); cone(b, mx - 13.5, mz + 3); }
 
-      // Houses on the four lots, facing a road.
+      // Buildings on the four lots, facing a road. Farther out they turn into taller brick blocks.
+      var urban = K.sstep(50, 130, Math.hypot(mx, mz));
       [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (q) {
-        var v = r(), two = r() < 0.4, w = 7 + Math.floor(r() * 2), d = 6;
-        var spots = [[14, 14], [16, 13], [13, 17], [17, 17]];
+        var v = r(), two = r() < 0.45, w = 7 + Math.floor(r() * 2), d = 6, isShop = r() < urban * 0.75;
+        var spots = [[13, 13], [15, 13], [13, 16], [17, 16], [18, 13], [13, 19], [18, 19]];
         for (var i = 0; i < spots.length; i++) {
           var x = mx + q[0] * spots[i][0], z = mz + q[1] * spots[i][1];
-          if (!clear(x, z, 4.6)) continue;
+          if (!clear(x, z, 4.3)) continue;
           var faceX = r() < 0.5;
           var ry = faceX ? (q[0] > 0 ? -Math.PI / 2 : Math.PI / 2) : (q[1] > 0 ? Math.PI : 0);
           var y = Math.max(groundY(x, z), groundY(x + 3, z + 3), groundY(x - 3, z - 3), groundY(x + 3, z - 3), groundY(x - 3, z + 3)) - 0.3;
           b.push(x, y, z, { r: [0, ry, 0] });
-          house(b, w, d, two ? 5.6 : 3.1, 2.0, v, false, true);
-          stamp(b, BUSHES[0], -w / 2 + 0.5, 0, d / 2 + 0.8, { s: 1 });
-          stamp(b, BUSHES[1], w / 2 - 0.5, 0, d / 2 + 0.8, { s: 1 });
+          worn = Math.hypot(x, z) > 45 ? v + 0.01 : 0;
+          if (isShop) {
+            shop(b, w + 1, d + 1, 1 + Math.floor(r() * 2.6), v);
+            stamp(b, trash, -w / 2, 0, d / 2 + 1.2);
+          } else {
+            house(b, w, d, two ? 5.6 : 3.1, 2.0, v, false, true);
+            stamp(b, BUSHES[0], -w / 2 + 0.5, 0, d / 2 + 0.8, { s: 1 });
+            stamp(b, BUSHES[1], w / 2 - 0.5, 0, d / 2 + 0.8, { s: 1 });
+            if (worn) stamp(b, bin, w / 2 + 0.8, 0, d / 2 - 0.5, { r: [0, 0.3, 0] });
+          }
+          worn = 0;
           b.pop();
           var wuv = function (a, c) { return [a / 2, c / 2]; };
           if (faceX) drape(b, 'walk', Math.min(x, mx + q[0] * SW), z - 0.7, Math.max(x, mx + q[0] * SW), z + 0.7, 0.06, wuv, 0xb8b0a8);
           else drape(b, 'walk', x - 0.7, Math.min(z, mz + q[1] * SW), x + 0.7, Math.max(z, mz + q[1] * SW), 0.06, wuv, 0xb8b0a8);
+          if (!isShop) {
+            var ex = faceX ? mx + q[0] * (SW + 1.2) : x, ez = faceX ? z : mz + q[1] * (SW + 1.2);
+            [-1, 1].forEach(function (sd) {
+              var o0 = sd * 1.4, o1 = sd * 5;
+              var ax = faceX ? ex : ex + o0, az = faceX ? ez + o0 : ez, bx = faceX ? ex : ex + o1, bz = faceX ? ez + o1 : ez;
+              if (clear((ax + bx) / 2, (az + bz) / 2, 1.5)) fence(b, ax, az, bx, bz, groundY((ax + bx) / 2, (az + bz) / 2), 0xcfc6b4);
+            });
+            var mbx = faceX ? ex : ex + 1.1, mbz = faceX ? ez + 1.1 : ez;
+            stamp(b, mailbox, mbx, groundY(mbx, mbz), mbz, { r: [0, ry, 0] });
+          }
           blockers.push([x, z, 5]);
           break;
         }
       });
 
+      // Street clutter along the curbs.
+      if (Math.hypot(mx, mz) > 40) {
+        for (var n = 0; n < 12; n++) {
+          var along = (r() < 0.5 ? -1 : 1) * (10 + r() * 13), off = (r() < 0.5 ? -1 : 1) * (n % 3 ? SW - 0.6 : RW - 0.6);
+          var kx = n % 2 ? mx + off : mx + along, kz = n % 2 ? mz + along : mz + off;
+          var tpl = n % 3 ? CLUTTER[Math.floor(r() * CLUTTER.length)] : litter;
+          if (clear(kx, kz, 0.6)) stamp(b, tpl, kx, groundY(kx, kz) + 0.03, kz, { r: [0, r() * 6, 0] });
+        }
+        for (n = 0; n < 6; n++) {
+          var lx = mx + (r() - 0.5) * 8, lz = mz + (r() - 0.5) * S;
+          stamp(b, litter, lx, groundY(lx, lz) + 0.02, lz, { r: [0, r() * 6, 0] });
+        }
+        // Extra trees behind the lots thicken the skyline.
+        for (n = 0; n < 3; n++) {
+          var tx = mx + (r() < 0.5 ? -1 : 1) * (12 + r() * 11), tz = mz + (r() < 0.5 ? -1 : 1) * (12 + r() * 11);
+          if (!clear(tx, tz, 2)) continue;
+          stamp(b, r() < 0.4 ? AUTUMN[n % 2] : OAKS[n % 3], tx, groundY(tx, tz), tz, { s: 0.9 + r() * 0.4, r: [0, r() * 6, 0] });
+          shadow(b, tx, tz, 2.8, 2.8);
+          blockers.push([tx, tz, 1]);
+        }
+      }
+
       view.trees.forEach(function (t) {
         var h = A.rng.hashSeed(t.id), y = groundY(t.x, t.z), far = Math.hypot(t.x, t.z) > 60;
         var tpl = t.kind === 'pine' && h % 3 === 0 ? PINES[h % 2] : (far && h % 4 === 1 ? AUTUMN[(h >> 3) % 2] : OAKS[(h >> 2) % 3]);
         stamp(b, tpl, t.x, y, t.z, { s: t.s * 1.05, r: [0, (h % 628) / 100, 0] });
+        if (onRoad(t.x, t.z, 0.5)) {
+          // A tree standing in the street gets a broken concrete planter.
+          cyl(b, 'flat', 0x8a847c, 1.1, 0.6, t.x, y + 0.1, t.z);
+          cyl(b, 'flat', 0x4a3a2a, 0.95, 0.62, t.x, y + 0.11, t.z);
+          stamp(b, BUSHES[h % 2], t.x, y + 0.2, t.z, { s: 0.8 });
+        }
         shadow(b, t.x, t.z, 2.6 * t.s, 2.6 * t.s);
       });
       view.rocks.forEach(function (k) {
         var h = A.rng.hashSeed(k.id), y = groundY(k.x, k.z);
         stamp(b, ROCKS[h % 3], k.x, y, k.z, { s: k.s, r: [0, h % 6, 0] });
+        if (onRoad(k.x, k.z, 0.5)) stamp(b, rubble, k.x, y, k.z, { s: 1.3 * k.s, r: [0, h % 6, 0] });
         stamp(b, ROCKS[(h + 1) % 3], k.x + 0.6 * k.s, y - 0.05, k.z + 0.3 * k.s, { s: k.s * 0.45, r: [0, h % 5, 0] });
       });
       view.nests.forEach(function (n) { nest(b, n); });
@@ -626,6 +772,7 @@
         if (!dry && i % 9 === 0) stamp(b, flowers, x, groundY(x, z), z, { r: [0, r() * 3, 0] });
         if (i % 12 === 0 && !onRoad(x, z, 1.5) && clear(x, z, 1)) stamp(b, BUSHES[i % 2], x, groundY(x, z) - 0.1, z, { s: 0.8 + r() * 0.6, r: [0, r() * 3, 0] });
       }
+      g.userData.blockers = blockers;
       return finish(b, g);
     }
 
@@ -707,7 +854,12 @@
       return finish(b, new T.Group());
     }
 
-    return { chunk: chunk, camp: camp, mats: mats };
+    function onStreet(x, z) {
+      var S = A.dataApi.bal('world.chunkSize'), fx = ((x % S) + S) % S - S / 2, fz = ((z % S) + S) % S - S / 2;
+      return Math.abs(fx) < SW + 0.3 || Math.abs(fz) < SW + 0.3;
+    }
+
+    return { chunk: chunk, camp: camp, mats: mats, groundColor: groundColor, onStreet: onStreet };
   }
 
   A.view = A.view || {};
