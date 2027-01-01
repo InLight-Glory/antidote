@@ -88,11 +88,11 @@
       arc.rotation.x = -Math.PI / 2;
       var daze = new T.Group(), halo = new T.Mesh(geo.stunRing, shared.stun), motes = new T.Group();
       halo.rotation.x = -Math.PI / 2; halo.position.y = 0.12;
-      motes.position.set(0, 1.45 * sc, -0.3 * sc);
+      motes.position.set(0, 1.5 * sc, -0.3 * sc);
       for (var m = 0; m < 4; m++) {
         var sp = new T.Sprite(shared.spark);
         sp.position.set(Math.cos(m * 1.57) * 0.36, (m % 2) * 0.08, Math.sin(m * 1.57) * 0.36);
-        sp.scale.setScalar(0.28);
+        sp.scale.setScalar(0.16);
         motes.add(sp);
       }
       daze.add(halo, motes); daze.visible = false; g.add(daze);
@@ -154,7 +154,7 @@
       P.lean += ((slump ? 0.4 : calm ? 0.03 : chase ? (heavy ? 0.4 : 0.34) : (limp ? 0.2 : 0.26)) - P.lean) * ease;
       P.crouch += ((slump ? 1.35 : calm ? 0 : chase ? 0.3 : 0.28) - P.crouch) * ease;
       if (cared) {
-        var gl = rec.fsm === 'administering' ? 0.55 + 0.3 * Math.sin(clock * 14) : 0.4 + 0.12 * Math.sin(clock * 4);
+        var gl = rec.fsm === 'administering' ? 0.45 + 0.2 * Math.sin(clock * 14) : 0.3 + 0.08 * Math.sin(clock * 4);
         k.setAura(0.1 * gl, 0.85 * gl, 0.9 * gl);
         o.motes.rotation.y = clock * 3;
       }
@@ -394,7 +394,7 @@
         beams[b].quaternion.setFromUnitVectors(beamUp, beamDir);
         hits[b].material = tr.kind === 'purge' ? hitPurge : hitDart;
         hits[b].position.copy(beamTo).addScaledVector(beamDir, -0.15);
-        hits[b].scale.setScalar(tr.kind === 'purge' ? 0.9 : 0.5);
+        hits[b].scale.setScalar(Math.min(len * 0.12, tr.kind === 'purge' ? 0.9 : 0.5));
       }
     }
 

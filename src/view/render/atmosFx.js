@@ -102,7 +102,7 @@
       time += dt;
       wind.value = time;
       if (Math.abs(cam.x - gx) + Math.abs(cam.z - gz) > 2.5) layGrass(cam.x, cam.z);
-      fogC.copy(fogColor).lerp(red, day ? 0.45 : 0.15);
+      fogC.copy(fogColor).lerp(red, day ? 0.3 : 0.15);
       var n;
       for (n = 0; n < banks.length; n++) {
         var f = banks[n];
@@ -112,7 +112,7 @@
         var d = Math.hypot(bx - cam.x, bz - cam.z);
         f.s.position.set(bx, ground(bx, bz) + f.h, bz);
         f.s.material.color.copy(fogC);
-        f.s.material.opacity = f.a * haze * K.sstep(5, 14, d) * K.sstep(FOG_SPAN / 2, FOG_SPAN / 3, d);
+        f.s.material.opacity = 0.6 * f.a * haze * K.sstep(8, 22, d) * K.sstep(FOG_SPAN / 2, FOG_SPAN / 3, d);
       }
       smokeC.copy(fogColor).lerp(dark, day ? 0.55 : 0.3);
       for (n = 0; n < cols.length; n++) {

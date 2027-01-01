@@ -319,8 +319,8 @@
         if (kind === 'map') { scene.fog.near = camH + 250; scene.fog.far = camH + 500; }
         else if (kind === 'defense') { scene.fog.near = camH + 40; scene.fog.far = camH + 180; }
         else if (kind) {
-          scene.fog.near = Math.min(w.fogNear, 35 - 31 * haze);
-          scene.fog.far = Math.min(w.fogFar, 115 - 60 * haze);
+          scene.fog.near = Math.min(w.fogNear, 35 - 29 * haze);
+          scene.fog.far = Math.min(w.fogFar, 115 - 52 * haze);
           far = scene.fog.far;
         }
         var field = kind === 'first' || kind === 'third';
