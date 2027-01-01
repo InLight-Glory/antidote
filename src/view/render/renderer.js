@@ -18,53 +18,59 @@
     renderer.setPixelRatio(Math.min(2, root.devicePixelRatio || 1));
     container.appendChild(renderer.domElement);
     var scene = new T.Scene();
-    scene.fog = new T.Fog(0x9fb7c9, 40, 140);
+    scene.fog = new T.Fog(0xb7c6d2, 40, 140);
     var camera = new T.PerspectiveCamera(75, 1, 0.1, 1200);
-    var hemi = new T.HemisphereLight(0xdfefff, 0x4a5a3a, 0.9);
+    var hemi = new T.HemisphereLight(0xffe6cc, 0x4e5a3c, 1.0);
     scene.add(hemi);
-    var sun = new T.DirectionalLight(0xffffff, 0.8);
-    sun.position.set(60, 100, 40);
+    var sun = new T.DirectionalLight(0xffe2c0, 1.0);
+    sun.position.set(46, 90, 28);
     scene.add(sun);
+    var fill = new T.DirectionalLight(0xc5dcff, 0.32);
+    fill.position.set(-36, 28, -24);
+    scene.add(fill);
 
     // r128 Lambert ignores flatShading, so Phong with a black specular gives the faceted look.
     // shininess must stay > 0: pow(dotNH, 0) is undefined in GLSL and renders black on some GPUs.
-    function flat(color) { return new T.MeshPhongMaterial({ color: color, flatShading: true, shininess: 1, specular: 0x000000 }); }
+    function flat(color) { return new T.MeshPhongMaterial({ color: color, flatShading: false, shininess: 14, specular: 0x1a1a1a }); }
 
     var mats = {
-      pine: flat(0x2f6b3a),
-      pineDark: flat(0x285c32),
-      oak: flat(0x4f8a3c),
-      oakLight: flat(0x5e9a46),
-      trunk: flat(0x6b4a2f),
-      rock: flat(0x8a8f96),
-      rockDark: flat(0x767b82),
-      nest: flat(0x9b2fae),
+      pine: flat(0x3f8f4c),
+      pineDark: flat(0x2d7340),
+      oak: flat(0x4f9a42),
+      oakLight: flat(0x6fb352),
+      trunk: flat(0x7a5234),
+      rock: flat(0x9aa0a6),
+      rockDark: flat(0x7e858c),
+      nest: flat(0x8d3aa0),
       nestCured: flat(0x6fe3a0),
       loot: flat(0x8a5a32),
       lootLid: flat(0xc4a15a),
       lootBand: flat(0x3d3428),
-      wood: flat(0x8b6b4a),
-      woodDark: flat(0x5a4632),
-      roof: flat(0x7a3b2e),
-      metal: flat(0x7d8a94),
+      wood: flat(0x9a7350),
+      woodDark: flat(0x5c4634),
+      roof: flat(0x8a4034),
+      metal: flat(0x8b959e),
       door: flat(0x3a2a1e),
-      doorOpen: flat(0x0b0b0b)
+      doorOpen: flat(0x1a120e),
+      glass: flat(0x6f8ea3),
+      trim: flat(0xd8c7a6),
+      canvas: flat(0xe7e1d4)
     };
     var geo = {
-      trunk: new T.CylinderGeometry(0.22, 0.32, 2.4, 6),
-      pineLow: new T.ConeGeometry(1.6, 2.8, 7),
-      pineHigh: new T.ConeGeometry(1.1, 2.2, 7),
-      oakBig: new T.IcosahedronGeometry(1.7, 0),
-      oakSmall: new T.IcosahedronGeometry(1.1, 0),
-      rock: new T.DodecahedronGeometry(1, 0),
-      nest: new T.IcosahedronGeometry(1.2, 0),
+      trunk: new T.CylinderGeometry(0.22, 0.34, 2.4, 10),
+      pineLow: new T.ConeGeometry(1.7, 2.6, 12),
+      pineHigh: new T.ConeGeometry(1.15, 2.1, 12),
+      oakBig: new T.SphereGeometry(1.65, 12, 10),
+      oakSmall: new T.SphereGeometry(1.05, 10, 8),
+      rock: new T.DodecahedronGeometry(1, 1),
+      nest: new T.SphereGeometry(1.05, 10, 8),
       loot: new T.BoxGeometry(0.78, 0.42, 0.56),
       lootLid: new T.BoxGeometry(0.82, 0.1, 0.6),
       box: new T.BoxGeometry(1, 1, 1),
       pyramid: new T.ConeGeometry(Math.SQRT1_2, 1, 4)
     };
     geo.pyramid.rotateY(Math.PI / 4);
-    var groundColors = [0x7fa865, 0x6f9a5a, 0x7c8f55, 0x8a8452];
+    var groundColors = [0x6d8f4a, 0x628445, 0x74884c, 0x7d7a4e];
     var DIMS = A.dataApi.balance().collision.poi;
 
     function part(g, geom, mat, x, y, z, sx, sy, sz) {
@@ -80,11 +86,14 @@
       var spin = vary(t.id) * Math.PI * 2;
       part(g, geo.trunk, mats.trunk, t.x, y + 1.2 * s, t.z, s, s, s);
       if (t.kind === 'pine') {
-        part(g, geo.pineLow, mats.pine, t.x, y + 3.3 * s, t.z, s, s, s).rotation.y = spin;
-        part(g, geo.pineHigh, mats.pineDark, t.x, y + 4.8 * s, t.z, s, s, s).rotation.y = spin;
+        part(g, geo.oakBig, mats.pine, t.x, y + 3.2 * s, t.z, s * 0.95, s * 0.85, s * 0.95).rotation.y = spin;
+        part(g, geo.oakSmall, mats.pineDark, t.x + Math.cos(spin) * 0.45 * s, y + 4.15 * s, t.z + Math.sin(spin) * 0.35 * s, s * 0.85, s * 0.8, s * 0.85);
+        part(g, geo.oakSmall, mats.pine, t.x - Math.cos(spin) * 0.3 * s, y + 4.9 * s, t.z - Math.sin(spin) * 0.25 * s, s * 0.62, s * 0.6, s * 0.62);
       } else {
-        part(g, geo.oakBig, mats.oak, t.x, y + 3.6 * s, t.z, s, s, s).rotation.y = spin;
-        part(g, geo.oakSmall, mats.oakLight, t.x + Math.cos(spin) * 0.7 * s, y + 4.7 * s, t.z + Math.sin(spin) * 0.7 * s, s, s, s);
+        part(g, geo.oakBig, mats.oak, t.x, y + 3.5 * s, t.z, s * 1.05, s * 0.9, s * 1.05).rotation.y = spin;
+        part(g, geo.oakSmall, mats.oakLight, t.x + Math.cos(spin) * 0.85 * s, y + 3.9 * s, t.z + Math.sin(spin) * 0.85 * s, s, s * 0.85, s);
+        part(g, geo.oakSmall, mats.oak, t.x - Math.cos(spin) * 0.7 * s, y + 4.15 * s, t.z - Math.sin(spin) * 0.55 * s, s * 0.9, s * 0.8, s * 0.9);
+        part(g, geo.oakSmall, mats.oakLight, t.x + Math.sin(spin) * 0.3 * s, y + 4.7 * s, t.z - Math.cos(spin) * 0.25 * s, s * 0.75, s * 0.7, s * 0.75);
       }
     }
 
@@ -103,22 +112,41 @@
       b.position.set(p.x, y, p.z);
       b.rotation.y = p.rot;
       if (p.kind === 'shack') {
-        part(b, geo.box, mats.wood, 0, 1.4, 0, d.w, 2.8, d.d);
-        part(b, geo.pyramid, mats.roof, 0, 2.8 + (d.h - 2.8) / 2, 0, d.w + 0.4, d.h - 2.8, d.d + 0.4);
-        part(b, geo.box, door, 0, 1.0, d.d / 2 + 0.03, 1.2, 2.0, 0.08);
+        part(b, geo.box, mats.wood, 0, 1.35, 0, d.w, 2.7, d.d);
+        part(b, geo.box, mats.trim, 0, 0.18, 0, d.w + 0.08, 0.28, d.d + 0.08);
+        var rise = Math.max(0.7, d.h - 2.7);
+        var roofL = part(b, geo.box, mats.roof, -d.w * 0.22, 2.7 + rise * 0.42, 0, d.w * 0.62, 0.12, d.d + 0.45);
+        var roofR = part(b, geo.box, mats.roof, d.w * 0.22, 2.7 + rise * 0.42, 0, d.w * 0.62, 0.12, d.d + 0.45);
+        roofL.rotation.z = 0.48;
+        roofR.rotation.z = -0.48;
+        part(b, geo.box, door, 0, 1.0, d.d / 2 + 0.04, 1.15, 1.95, 0.08);
+        part(b, geo.box, mats.trim, -d.w * 0.28, 1.7, d.d / 2 + 0.03, 0.82, 0.82, 0.05);
+        part(b, geo.box, mats.trim, d.w * 0.28, 1.7, d.d / 2 + 0.03, 0.82, 0.82, 0.05);
+        part(b, geo.box, mats.glass, -d.w * 0.28, 1.7, d.d / 2 + 0.06, 0.62, 0.62, 0.04);
+        part(b, geo.box, mats.glass, d.w * 0.28, 1.7, d.d / 2 + 0.06, 0.62, 0.62, 0.04);
       } else if (p.kind === 'depot') {
         part(b, geo.box, mats.metal, 0, (d.h - 0.25) / 2, 0, d.w, d.h - 0.25, d.d);
-        part(b, geo.box, mats.woodDark, 0, d.h - 0.125, 0, d.w + 0.3, 0.25, d.d + 0.3);
-        part(b, geo.box, door, 0, 1.5, d.d / 2 + 0.03, 2.6, 3.0, 0.08);
+        part(b, geo.box, mats.trim, 0, 0.22, 0, d.w + 0.06, 0.36, d.d + 0.06);
+        part(b, geo.box, mats.woodDark, 0, d.h - 0.08, 0, d.w + 0.45, 0.22, d.d + 0.45);
+        part(b, geo.box, door, 0, 1.5, d.d / 2 + 0.04, 2.4, 2.9, 0.08);
+        part(b, geo.box, mats.trim, -d.w * 0.28, 2.35, d.d / 2 + 0.03, 1.25, 0.95, 0.05);
+        part(b, geo.box, mats.trim, d.w * 0.28, 2.35, d.d / 2 + 0.03, 1.25, 0.95, 0.05);
+        part(b, geo.box, mats.glass, -d.w * 0.28, 2.35, d.d / 2 + 0.06, 1.05, 0.75, 0.04);
+        part(b, geo.box, mats.glass, d.w * 0.28, 2.35, d.d / 2 + 0.06, 1.05, 0.75, 0.04);
       } else {
         part(b, geo.box, mats.woodDark, 0, 1.5, 0, d.w, 3, d.d);
+        part(b, geo.box, mats.glass, 0, 1.8, d.d / 2 + 0.04, 0.7, 0.7, 0.05);
         var px = d.w / 2 - 0.3, pz = d.d / 2 - 0.3;
         for (var i = 0; i < 4; i++) {
-          part(b, geo.box, mats.wood, i < 2 ? -px : px, 5, i % 2 ? -pz : pz, 0.35, 4, 0.35);
+          part(b, geo.box, mats.wood, i < 2 ? -px : px, 5, i % 2 ? -pz : pz, 0.32, 4, 0.32);
         }
-        part(b, geo.box, mats.wood, 0, 7.1, 0, d.w + 0.3, 0.3, d.d + 0.3);
-        part(b, geo.pyramid, mats.roof, 0, 7.25 + (d.h - 7.25) / 2, 0, d.w + 0.6, d.h - 7.25, d.d + 0.6);
-        part(b, geo.box, door, 0, 1.0, d.d / 2 + 0.03, 1.2, 2.0, 0.08);
+        part(b, geo.box, mats.wood, 0, 7.05, 0, d.w + 0.4, 0.22, d.d + 0.4);
+        var deckRise = Math.max(0.6, d.h - 7.2);
+        var capL = part(b, geo.box, mats.roof, -d.w * 0.2, 7.2 + deckRise * 0.4, 0, d.w * 0.7, 0.12, d.d + 0.5);
+        var capR = part(b, geo.box, mats.roof, d.w * 0.2, 7.2 + deckRise * 0.4, 0, d.w * 0.7, 0.12, d.d + 0.5);
+        capL.rotation.z = 0.42;
+        capR.rotation.z = -0.42;
+        part(b, geo.box, door, 0, 1.0, d.d / 2 + 0.04, 1.15, 1.95, 0.08);
       }
       g.add(b);
     }
@@ -153,7 +181,11 @@
       view.rocks.forEach(function (r) { rock(g, r, groundY(r.x, r.z)); });
       view.nests.forEach(function (n) {
         var s = n.tier === 2 ? 1.4 : 1;
-        part(g, geo.nest, n.cured ? mats.nestCured : mats.nest, n.x, groundY(n.x, n.z) + s, n.z, s, s, s);
+        var ny = groundY(n.x, n.z);
+        var nestMat = n.cured ? mats.nestCured : mats.nest;
+        part(g, geo.nest, nestMat, n.x, ny + 0.7 * s, n.z, s, s * 0.7, s);
+        part(g, geo.nest, nestMat, n.x + 0.45 * s, ny + 0.55 * s, n.z + 0.2 * s, s * 0.55, s * 0.45, s * 0.55);
+        part(g, geo.nest, nestMat, n.x - 0.35 * s, ny + 0.5 * s, n.z - 0.25 * s, s * 0.5, s * 0.4, s * 0.48);
       });
       view.loot.forEach(function (l) {
         var y = groundY(l.x, l.z);
@@ -246,7 +278,7 @@
     function buildHq(hq) {
       var g = new T.Group();
       var mods = A.dataApi.balance().base.modules;
-      var white = flat(0xe8e4da), red = flat(0xc0392b), green = flat(0x3ddc84), tarp = flat(0x3f6b4a);
+      var white = mats.canvas, red = flat(0xc0392b), green = flat(0x3ddc84), tarp = flat(0x3f6b4a);
       function at(id) { var m = mods[id]; var x = hq.x + m.x, z = hq.z + m.z; return { x: x, z: z, y: groundY(x, z) }; }
       var s = at('stash');
       part(g, geo.box, mats.wood, s.x - 0.6, s.y + 0.45, s.z, 1.1, 0.9, 1.1);
@@ -261,10 +293,14 @@
       for (var k = 0; k < 2; k++) part(g, geo.box, mats.wood, w.x + (k ? 1.4 : -1.4), w.y + 1.3, w.z - 0.7, 0.12, 2.6, 0.12);
       part(g, geo.box, mats.roof, w.x, w.y + 2.6, w.z - 0.2, 3.2, 0.1, 1.8);
       var f = at('infirmary');
-      part(g, geo.pyramid, white, f.x, f.y + 1.2, f.z, 3.2, 2.4, 3.2);
-      part(g, geo.box, red, f.x, f.y + 2.5, f.z, 0.7, 0.2, 0.2);
-      part(g, geo.box, red, f.x, f.y + 2.5, f.z, 0.2, 0.2, 0.7);
-      part(g, geo.box, red, f.x, f.y + 2.5, f.z, 0.2, 0.7, 0.2);
+      part(g, geo.box, white, f.x, f.y + 0.85, f.z, 2.8, 1.7, 2.4);
+      var tentL = part(g, geo.box, white, f.x - 0.7, f.y + 2.05, f.z, 1.7, 0.1, 2.6);
+      var tentR = part(g, geo.box, white, f.x + 0.7, f.y + 2.05, f.z, 1.7, 0.1, 2.6);
+      tentL.rotation.z = 0.55;
+      tentR.rotation.z = -0.55;
+      part(g, geo.box, mats.woodDark, f.x, f.y + 0.7, f.z + 1.22, 0.9, 1.3, 0.06);
+      part(g, geo.box, red, f.x, f.y + 2.45, f.z, 0.7, 0.18, 0.18);
+      part(g, geo.box, red, f.x, f.y + 2.45, f.z, 0.18, 0.18, 0.7);
       var cy = groundY(hq.x, hq.z);
       part(g, geo.box, mats.metal, hq.x, cy + 2.5, hq.z, 0.1, 5, 0.1);
       part(g, geo.box, green, hq.x + 0.55, cy + 4.6, hq.z, 1.0, 0.6, 0.04);
@@ -294,26 +330,18 @@
         part(g, geo.box, dark, 0, -0.09, 0.02, 0.06, 0.14, 0.07);
         part(g, geo.box, new T.MeshBasicMaterial({ color: 0x4fe3e3 }), 0, 0.02, -0.44, 0.04, 0.04, 0.04);
       }
-      g.position.set(0.34, 1.18, -0.22);
+      g.position.set(0.42, 0.62, -0.22);
       return g;
     }
     function avatar(p) {
       if (avatars[p.id]) return avatars[p.id];
-      var cloth = new T.MeshLambertMaterial({ color: p.color });
-      var g = new T.Group();
-      var pants = new T.MeshLambertMaterial({ color: 0x2c3340 });
-      part(g, geo.box, pants, -0.11, 0.4, 0, 0.15, 0.8, 0.17);
-      part(g, geo.box, pants, 0.11, 0.4, 0, 0.15, 0.8, 0.17);
-      part(g, geo.box, cloth, 0, 1.12, 0, 0.42, 0.58, 0.26);
-      part(g, geo.box, skinMat, -0.3, 1.1, -0.04, 0.11, 0.56, 0.11);
-      part(g, geo.box, skinMat, 0.3, 1.1, -0.04, 0.11, 0.56, 0.11);
-      var head = new T.Mesh(new T.SphereGeometry(0.2, 10, 8), skinMat);
-      head.position.set(0, 1.58, 0);
-      g.add(head);
-      part(g, geo.box, new T.MeshBasicMaterial({ color: 0x222222 }), 0, 1.58, -0.18, 0.14, 0.06, 0.08);
+      var built = A.view.styleKit.makePerson(T, {
+        skin: 0xe0b089, cloth: p.color, pants: 0x2a3344, hair: 0x2a211c, infected: false, headScale: 1.05
+      });
+      var g = built.group;
       var crown = new T.Mesh(crownGeo, crownMat);
       crown.rotation.x = Math.PI / 2;
-      crown.position.y = 1.86;
+      crown.position.y = 2.16;
       var guns = { tranq: heldGun('tranq'), baton: heldGun('baton'), purge: heldGun('purge') };
       g.add(crown, guns.tranq, guns.baton, guns.purge);
       g.userData = { crown: crown, guns: guns };
@@ -325,7 +353,7 @@
     var markGeo = new T.CylinderGeometry(0.15, 0.15, 6, 6);
     var markMeshes = [];
     var lastMarksSig = '';
-    var skyDay = new T.Color(0x9fb7c9), skyNight = new T.Color(0x1b2433), skyRain = new T.Color(0x77838f);
+    var skyDay = new T.Color(0x8eafc8), skyNight = new T.Color(0x1a1822), skyRain = new T.Color(0xb09a90);
     var sky = new T.Color();
     var lastT = null;
 
@@ -351,7 +379,8 @@
         var guns = g.userData.guns;
         var showGun = !sp || sp.mode === 'field';
         for (var wk in guns) guns[wk].visible = showGun && (p.weapon || 'tranq') === wk;
-        g.visible = !(p.active && firstPerson);
+        g.visible = true;
+        g.userData.owner = p.id;
       });
       for (var id in avatars) if (!seen[id]) { scene.remove(avatars[id]); delete avatars[id]; }
 
@@ -377,8 +406,8 @@
 
       var w = state.weather;
       var day = vm.clock.phase === 'day';
-      hemi.intensity = (day ? 0.9 : 0.4) * (1 - 0.25 * w.intensity);
-      sun.intensity = (day ? 0.8 : 0.15) * (1 - 0.6 * w.intensity);
+      hemi.intensity = (day ? 0.7 : 0.34) * (1 - 0.22 * w.intensity);
+      sun.intensity = (day ? 1.15 : 0.18) * (1 - 0.5 * w.intensity);
       sky.copy(day ? skyDay : skyNight).lerp(skyRain, w.intensity * (day ? 0.8 : 0.25));
       scene.background = sky;
       scene.fog.color = sky;
@@ -391,11 +420,13 @@
 
       function paintFor(player, useMap, useDef) {
         var kind = player ? rig.update(player, dt, useMap ? mapCam : null, useDef ? defCam : null) : '';
+        var hideId = kind === 'first' && player ? player.id : null;
+        for (var aid in avatars) avatars[aid].visible = avatars[aid].userData.owner !== hideId;
         var far = 1200;
         var camH = useMap && mapCam ? mapCam.height : (useDef && defCam ? defCam.height : 150);
         if (kind === 'map') { scene.fog.near = camH + 250; scene.fog.far = camH + 500; }
         else if (kind === 'defense') { scene.fog.near = camH + 40; scene.fog.far = camH + 180; }
-        else if (kind) { scene.fog.near = w.fogNear; scene.fog.far = w.fogFar; far = w.fogFar; }
+        else if (kind) { scene.fog.near = Math.min(w.fogNear, 24); scene.fog.far = Math.min(w.fogFar, 105); far = w.fogFar; }
         var half = A.dataApi.bal('world.chunkSize') * 0.71;
         for (var key in chunks) {
           var c = chunks[key].userData.center;

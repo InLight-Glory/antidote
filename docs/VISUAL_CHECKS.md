@@ -7,9 +7,12 @@ Playtest notes for the FPR harness. Use this list after any shot or model change
 - Hitscan still starts at the eye. The drawn shot is a short cyan dart beam or green purge beam that starts at the weapon and ends on the same impact point.
 - Defense turrets record the same kind of beam, from the turret to the swarm unit.
 - Inventory cells show an icon per item id. Quantity stays in the corner. The full name stays on hover. `Components` and `Charm of Hope` no longer share a label.
-- The player is a low-poly person with seat-coloured clothes, dark legs, a round head, and the current weapon in hand. The leader mark is a thin gold ring. The local body stays hidden in first person.
+- Players and hosts use the cartoon kit: big heads, hair, eyes, mouths, jacket shoulders, and a held weapon. The leader mark is a thin gold ring. A first-person pane hides that pane's own body, including couch seats.
+- Infected hosts have green skin, blotches, pale eyes, an open mouth with teeth, and messy hair. Restored hosts switch back to a calm face and warm skin. Stunned hosts still read cyan.
+- Howlers have a crest. Brutes are bald, broader, and larger.
+- Trees use rounded canopies. Shacks have walls, windows, a door, and a pitched roof. The infirmary is a canvas tent.
 - Loot is a brown crate with a lighter lid and a dark band.
-- Howlers have a paired crest. Brutes have a broader chest. Both still share the host body.
+- Field fog is a little closer so distant trees haze out. Combat still uses the same hit rules.
 
 ## Still open
 
@@ -69,10 +72,11 @@ Walk the Haven and one infested zone in third person. Every listed thing should 
 
 ### People and creatures
 
-- [ ] Local player is a person with a held weapon, and faces look direction.
+- [ ] Local player is a cartoon person with hair, a face, seat-coloured clothes, and a held weapon, and faces look direction.
 - [ ] Other local seats use their seat colour and stay distinguishable at a glance.
 - [ ] Leader mark is visible and does not look like a loot pickup.
-- [ ] Drifter, Howler, and Brute are distinguishable. Howler has a crest. Brute is larger and broader.
+- [ ] Drifter, Howler, and Brute are distinguishable. Howler has a crest. Brute is larger, broader, and bald.
+- [ ] Infected faces show pale eyes, teeth, and blotches. Restored faces look calm.
 - [ ] Stunned host reads cyan; restored host reads warm; lost host reads grey.
 - [ ] Skitter, guard, and Broodmother are distinct. Broodmother is clearly the boss.
 - [ ] First-person gun matches the selected weapon: tranq, baton, purge.
