@@ -1,198 +1,298 @@
-/* ANTIDOTE view: shared cartoon textures, sky, and suburban dressing. Cosmetic only. */
+/* ANTIDOTE view: painted canvas textures and the sky dome. Cosmetic only. */
 (function (root) {
   'use strict';
   var A = root.ANTIDOTE = root.ANTIDOTE || {};
+  var CACHE = {};
+  var TAU = Math.PI * 2;
 
-  function canvas(w, h) {
-    var c = root.document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    return c;
-  }
+  function canvas(w, h) { var c = root.document.createElement('canvas'); c.width = w; c.height = h || w; return c; }
+  function rnd(s) { return A.view.meshKit.rng(s); }
 
-  function tex(T, c, repeat) {
+  function tex(T, c, clampEdge) {
     var t = new T.CanvasTexture(c);
-    t.wrapS = t.wrapT = T.RepeatWrapping;
-    t.anisotropy = 4;
-    if (repeat) t.repeat.set(repeat, repeat);
-    if (T.sRGBEncoding) t.encoding = T.sRGBEncoding;
-    t.needsUpdate = true;
+    if (!clampEdge) t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.anisotropy = 8;
     return t;
   }
+  function once(key, fn) { return CACHE[key] || (CACHE[key] = fn()); }
 
-  function noise(ctx, w, h, alpha, dark) {
-    var img = ctx.getImageData(0, 0, w, h);
-    var d = img.data;
-    for (var i = 0; i < d.length; i += 4) {
-      var n = (Math.random() - 0.5) * dark;
-      d[i] = Math.max(0, Math.min(255, d[i] + n));
-      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
-      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n * 0.8));
-      d[i + 3] = 255;
+  function grain(g, S, amt, r) {
+    var img = g.getImageData(0, 0, S, S), d = img.data;
+    for (var i = 0; i < d.length; i += 4) { var n = (r() - 0.5) * amt; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    g.putImageData(img, 0, 0);
+  }
+  // Draw at wrapped offsets so the tile is seamless.
+  function tiled(S, x, y, rad, fn) {
+    for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) {
+      var px = x + i * S, py = y + j * S;
+      if (px > -rad && px < S + rad && py > -rad && py < S + rad) fn(px, py);
     }
-    ctx.putImageData(img, 0, 0);
-    ctx.globalAlpha = alpha;
+  }
+  function puff(g, x, y, rad, rgb, a) {
+    var gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
 
+  // Neutral-bright detail maps; vertex colours supply the hue.
   function grassTex(T) {
-    var c = canvas(256, 256);
-    var g = c.getContext('2d');
-    g.fillStyle = '#d5ddc4';
-    g.fillRect(0, 0, 256, 256);
-    for (var i = 0; i < 700; i++) {
-      var x = Math.random() * 256, y = Math.random() * 256;
-      g.strokeStyle = Math.random() < 0.5 ? '#b7c898' : '#d2deb8';
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + (Math.random() - 0.5) * 3, y - 3 - Math.random() * 5);
-      g.stroke();
-    }
-    for (var k = 0; k < 18; k++) {
-      g.fillStyle = 'rgba(110,92,52,0.12)';
-      g.beginPath();
-      g.ellipse(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 12, 4 + Math.random() * 8, Math.random(), 0, Math.PI * 2);
-      g.fill();
-    }
-    noise(g, 256, 256, 1, 10);
-    return tex(T, c, 8);
+    return once('grass', function () {
+      var S = 512, c = canvas(S), g = c.getContext('2d'), r = rnd(3), i;
+      g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, S, S);
+      for (i = 0; i < 40; i++) (function (x, y, rad, col) { tiled(S, x, y, rad, function (a, b) { puff(g, a, b, rad, col, 0.35); }); })(r() * S, r() * S, 40 + r() * 80, r() < 0.5 ? '255,250,220' : '90,100,80');
+      g.lineCap = 'round';
+      for (i = 0; i < 1800; i++) {
+        var x = r() * S, y = r() * S, l = 5 + r() * 9, v = 165 + Math.floor(r() * 70), dx = (r() - 0.5) * 8;
+        g.strokeStyle = 'rgba(' + v + ',' + v + ',' + (v - 20) + ',0.55)'; g.lineWidth = 1.5 + r() * 1.5;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y - l); g.stroke();
+      }
+      return tex(T, c);
+    });
   }
 
-  function asphaltTex(T) {
-    var c = canvas(256, 256);
-    var g = c.getContext('2d');
-    g.fillStyle = '#3a3d42';
-    g.fillRect(0, 0, 256, 256);
-    noise(g, 256, 256, 1, 22);
-    g.strokeStyle = 'rgba(210,190,90,0.55)';
-    g.lineWidth = 6;
-    g.setLineDash([28, 22]);
-    g.beginPath();
-    g.moveTo(128, 0);
-    g.lineTo(128, 256);
-    g.stroke();
-    return tex(T, c, 3);
+  // Road runs along v; u spans the full width.
+  function roadTex(T, plain) {
+    return once('road' + !!plain, function () {
+      var S = 512, c = canvas(S), g = c.getContext('2d'), r = rnd(8), i;
+      g.fillStyle = '#5a5658'; g.fillRect(0, 0, S, S);
+      for (i = 0; i < 30; i++) (function (x, y, rad, col) { tiled(S, x, y, rad, function (a, b) { puff(g, a, b, rad, col, 0.3); }); })(r() * S, r() * S, 30 + r() * 70, r() < 0.5 ? '40,36,38' : '130,120,115');
+      grain(g, S, 26, r);
+      if (!plain) {
+        g.fillStyle = 'rgba(30,28,30,0.18)';
+        [90, 170, 320, 400].forEach(function (x) { g.fillRect(x, 0, 26, S); });
+        g.fillStyle = 'rgba(222,170,60,0.85)'; g.fillRect(244, 0, 8, S); g.fillRect(260, 0, 8, S);
+        g.fillStyle = 'rgba(230,225,215,0.6)'; g.fillRect(22, 0, 7, S); g.fillRect(483, 0, 7, S);
+        for (i = 0; i < 160; i++) { g.fillStyle = 'rgba(90,86,88,0.6)'; g.fillRect(240 + r() * 30, r() * S, 3 + r() * 6, 2 + r() * 5); }
+        var e = g.createLinearGradient(0, 0, S, 0);
+        e.addColorStop(0, 'rgba(110,90,70,0.5)'); e.addColorStop(0.06, 'rgba(110,90,70,0)'); e.addColorStop(0.94, 'rgba(110,90,70,0)'); e.addColorStop(1, 'rgba(110,90,70,0.5)');
+        g.fillStyle = e; g.fillRect(0, 0, S, S);
+      }
+      g.strokeStyle = 'rgba(25,22,24,0.55)'; g.lineWidth = 2;
+      for (i = 0; i < 7; i++) {
+        var x = 40 + r() * 430, y = 40 + r() * 430;
+        g.beginPath(); g.moveTo(x, y);
+        for (var j = 0; j < 7; j++) { x += (r() - 0.5) * 40; y += (r() - 0.3) * 30; g.lineTo(x, y); }
+        g.stroke();
+      }
+      return tex(T, c);
+    });
   }
 
   function walkTex(T) {
-    var c = canvas(128, 128);
-    var g = c.getContext('2d');
-    g.fillStyle = '#8a8478';
-    g.fillRect(0, 0, 128, 128);
-    g.strokeStyle = 'rgba(60,56,50,0.35)';
-    for (var y = 0; y < 128; y += 32) {
-      g.beginPath(); g.moveTo(0, y); g.lineTo(128, y); g.stroke();
-    }
-    for (var x = 0; x < 128; x += 32) {
-      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 128); g.stroke();
-    }
-    noise(g, 128, 128, 1, 14);
-    return tex(T, c, 4);
+    return once('walk', function () {
+      var S = 256, c = canvas(S), g = c.getContext('2d'), r = rnd(4);
+      g.fillStyle = '#a8a298'; g.fillRect(0, 0, S, S);
+      for (var i = 0; i < 12; i++) puff(g, r() * S, r() * S, 30 + r() * 50, '90,80,70', 0.25);
+      grain(g, S, 18, r);
+      g.fillStyle = 'rgba(60,55,50,0.6)'; g.fillRect(0, 0, S, 4); g.fillRect(0, 0, 4, S);
+      g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(0, 4, S, 3);
+      return tex(T, c);
+    });
   }
 
-  function sidingTex(T, hex) {
-    var c = canvas(128, 128);
-    var g = c.getContext('2d');
-    var col = '#' + ('000000' + hex.toString(16)).slice(-6);
-    g.fillStyle = col;
-    g.fillRect(0, 0, 128, 128);
-    g.fillStyle = 'rgba(0,0,0,0.12)';
-    for (var y = 0; y < 128; y += 10) g.fillRect(0, y, 128, 2);
-    noise(g, 128, 128, 1, 10);
-    return tex(T, c, 2);
+  function sidingTex(T) {
+    return once('siding', function () {
+      var S = 256, c = canvas(S), g = c.getContext('2d'), r = rnd(5);
+      for (var y = 0; y < S; y += 32) {
+        var v = 225 + Math.floor(r() * 25);
+        var gr = g.createLinearGradient(0, y, 0, y + 32);
+        gr.addColorStop(0, 'rgb(150,150,150)'); gr.addColorStop(0.25, 'rgb(' + v + ',' + v + ',' + v + ')'); gr.addColorStop(1, 'rgb(250,250,250)');
+        g.fillStyle = gr; g.fillRect(0, y, S, 32);
+        g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(Math.floor(r() * S), y, 2, 32);
+      }
+      for (var i = 0; i < 10; i++) puff(g, r() * S, r() * S, 40, '80,70,60', 0.15);
+      grain(g, S, 10, r);
+      return tex(T, c);
+    });
+  }
+
+  function roofTex(T) {
+    return once('roof', function () {
+      var S = 256, c = canvas(S), g = c.getContext('2d'), r = rnd(6);
+      for (var row = 0; row < 8; row++) for (var col = -1; col < 8; col++) {
+        var v = 170 + Math.floor(r() * 70), x = col * 32 + (row % 2) * 16, y = row * 32;
+        var gr = g.createLinearGradient(0, y, 0, y + 32);
+        gr.addColorStop(0, 'rgb(110,110,110)'); gr.addColorStop(0.4, 'rgb(' + v + ',' + v + ',' + v + ')'); gr.addColorStop(1, 'rgb(' + (v - 30) + ',' + (v - 30) + ',' + (v - 30) + ')');
+        g.fillStyle = gr; g.fillRect(x, y, 32, 32);
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x, y, 2, 32); g.fillRect(x, y + 30, 32, 2);
+      }
+      grain(g, S, 14, r);
+      return tex(T, c);
+    });
+  }
+
+  function brickTex(T) {
+    return once('brick', function () {
+      var S = 256, c = canvas(S), g = c.getContext('2d'), r = rnd(12);
+      g.fillStyle = '#e8e0d8'; g.fillRect(0, 0, S, S);
+      for (var row = 0; row < 16; row++) for (var col = -1; col < 8; col++) {
+        var v = 150 + Math.floor(r() * 60);
+        g.fillStyle = 'rgb(' + v + ',' + (v - 20) + ',' + (v - 25) + ')';
+        g.fillRect(col * 32 + (row % 2) * 16 + 1, row * 16 + 1, 30, 14);
+      }
+      grain(g, S, 16, r);
+      return tex(T, c);
+    });
+  }
+
+  function woodTex(T) {
+    return once('wood', function () {
+      var S = 256, c = canvas(S), g = c.getContext('2d'), r = rnd(13);
+      for (var x = 0; x < S; x += 64) {
+        var v = 200 + Math.floor(r() * 50);
+        g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.fillRect(x, 0, 64, S);
+        g.strokeStyle = 'rgba(80,60,40,0.18)'; g.lineWidth = 2;
+        for (var i = 0; i < 8; i++) { var gx = x + r() * 60; g.beginPath(); g.moveTo(gx, 0); g.bezierCurveTo(gx + 8, 80, gx - 8, 170, gx, S); g.stroke(); }
+        g.fillStyle = 'rgba(40,30,20,0.5)'; g.fillRect(x, 0, 3, S);
+      }
+      return tex(T, c);
+    });
   }
 
   function barkTex(T) {
-    var c = canvas(64, 128);
-    var g = c.getContext('2d');
-    g.fillStyle = '#6a4630';
-    g.fillRect(0, 0, 64, 128);
-    g.strokeStyle = 'rgba(40,24,14,0.45)';
-    for (var i = 0; i < 18; i++) {
-      g.beginPath();
-      g.moveTo(Math.random() * 64, 0);
-      g.bezierCurveTo(Math.random() * 64, 40, Math.random() * 64, 80, Math.random() * 64, 128);
-      g.stroke();
-    }
-    return tex(T, c, 1);
+    return once('bark', function () {
+      var S = 256, c = canvas(S), g = c.getContext('2d'), r = rnd(14);
+      g.fillStyle = '#c8c0b8'; g.fillRect(0, 0, S, S);
+      for (var i = 0; i < 40; i++) {
+        var x = r() * S; g.strokeStyle = r() < 0.6 ? 'rgba(60,45,35,0.45)' : 'rgba(255,245,230,0.4)'; g.lineWidth = 2 + r() * 5;
+        g.beginPath(); g.moveTo(x, -5); g.bezierCurveTo(x + 12, 80, x - 12, 170, x, S + 5); g.stroke();
+      }
+      return tex(T, c);
+    });
   }
 
   function clothTex(T) {
-    var c = canvas(64, 64);
-    var g = c.getContext('2d');
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, 64, 64);
-    g.strokeStyle = 'rgba(0,0,0,0.035)';
-    for (var i = 0; i < 64; i += 4) {
-      g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 64); g.stroke();
-      g.beginPath(); g.moveTo(0, i); g.lineTo(64, i); g.stroke();
-    }
-    return tex(T, c, 3);
+    return once('cloth', function () {
+      var S = 128, c = canvas(S), g = c.getContext('2d'), r = rnd(15);
+      g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, S, S);
+      for (var i = 0; i < S; i += 4) { g.fillStyle = 'rgba(0,0,0,0.04)'; g.fillRect(i, 0, 2, S); g.fillRect(0, i, S, 2); }
+      for (i = 0; i < 6; i++) (function (x, y) { tiled(S, x, y, 30, function (a, b) { puff(g, a, b, 30, '0,0,0', 0.08); }); })(r() * S, r() * S);
+      return tex(T, c);
+    });
   }
 
-  function skinTex(T, infected) {
-    var c = canvas(128, 128);
-    var g = c.getContext('2d');
-    g.fillStyle = infected ? '#e7f3dc' : '#fff4ea';
-    g.fillRect(0, 0, 128, 128);
-    if (infected) {
-      for (var i = 0; i < 28; i++) {
-        g.fillStyle = 'rgba(40,70,48,' + (0.18 + Math.random() * 0.25) + ')';
-        g.beginPath();
-        g.ellipse(Math.random() * 128, Math.random() * 128, 4 + Math.random() * 12, 3 + Math.random() * 8, Math.random(), 0, Math.PI * 2);
-        g.fill();
+  function leaf(g, x, y, len, ang, col) {
+    g.save(); g.translate(x, y); g.rotate(ang);
+    g.fillStyle = col; g.beginPath(); g.moveTo(0, 0);
+    g.quadraticCurveTo(len * 0.5, -len * 0.42, len, 0); g.quadraticCurveTo(len * 0.5, len * 0.42, 0, 0); g.fill();
+    g.restore();
+  }
+
+  // Alpha-cut leaf cluster card.
+  function leafTex(T) {
+    return once('leaf', function () {
+      var S = 256, c = canvas(S), g = c.getContext('2d'), r = rnd(21);
+      for (var i = 0; i < 190; i++) {
+        var a = r() * TAU, d = Math.sqrt(r()) * 88;
+        var x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d;
+        var v = Math.floor(150 + (1 - y / S) * 70 + r() * 35);
+        leaf(g, x, y, 30 + r() * 14, a + (r() - 0.5) * 1.5, 'rgb(' + v + ',' + v + ',' + (v - 15) + ')');
       }
-    } else {
-      g.fillStyle = 'rgba(180,90,70,0.08)';
-      g.beginPath(); g.ellipse(40, 78, 16, 10, 0, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.ellipse(88, 78, 16, 10, 0, 0, Math.PI * 2); g.fill();
-    }
-    noise(g, 128, 128, 1, infected ? 16 : 10);
-    return tex(T, c, 1);
+      return tex(T, c, true);
+    });
   }
 
-  function paintSky(geo, topHex, midHex, botHex) {
-    var pos = geo.attributes.position;
-    var col = geo.attributes.color;
-    if (!col) {
-      col = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3);
-      geo.setAttribute('color', col);
-    }
-    var top = new THREE.Color(topHex), mid = new THREE.Color(midHex), bot = new THREE.Color(botHex);
-    var c = new THREE.Color();
-    for (var i = 0; i < pos.count; i++) {
-      var h = pos.getY(i) / 420;
-      if (h > 0.02) c.copy(mid).lerp(top, Math.min(1, (h - 0.02) / 0.45));
-      else c.copy(bot).lerp(mid, Math.min(1, (h + 0.08) / 0.1));
-      col.setXYZ(i, c.r, c.g, c.b);
-    }
-    col.needsUpdate = true;
+  function leafFillTex(T) {
+    return once('leaffill', function () {
+      var S = 256, c = canvas(S), g = c.getContext('2d'), r = rnd(22);
+      g.fillStyle = '#a8a8a8'; g.fillRect(0, 0, S, S);
+      for (var i = 0; i < 260; i++) (function (x, y, a, v) { tiled(S, x, y, 30, function (p, q) { leaf(g, p, q, 26, a, 'rgb(' + v + ',' + v + ',' + v + ')'); }); })(r() * S, r() * S, r() * TAU, 150 + Math.floor(r() * 105));
+      return tex(T, c);
+    });
   }
+
+  function tuftTex(T) {
+    return once('tuft', function () {
+      var S = 128, c = canvas(S), g = c.getContext('2d'), r = rnd(23);
+      for (var i = 0; i < 22; i++) {
+        var x = 20 + r() * 88, h = 50 + r() * 70, lean = (x - 64) * 0.8 + (r() - 0.5) * 20, v = 150 + Math.floor(r() * 100);
+        g.fillStyle = 'rgb(' + v + ',' + v + ',' + (v - 20) + ')';
+        g.beginPath(); g.moveTo(x - 5, S); g.quadraticCurveTo(x, S - h * 0.6, x + lean, S - h); g.quadraticCurveTo(x + 4, S - h * 0.5, x + 5, S); g.fill();
+      }
+      return tex(T, c, true);
+    });
+  }
+
+  function softTex(T) {
+    return once('soft', function () {
+      var c = canvas(128), g = c.getContext('2d');
+      var gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      return tex(T, c, true);
+    });
+  }
+
+  function cloudTex(T) {
+    return once('cloud', function () {
+      var W = 1024, H = 256, c = canvas(W, H), g = c.getContext('2d'), r = rnd(31);
+      for (var i = 0; i < 16; i++) {
+        var cx = r() * W, cy = 70 + r() * 120, s = 0.6 + r() * 0.8;
+        for (var j = 0; j < 14; j++) {
+          var x = cx + (r() - 0.5) * 160 * s, y = cy + (r() - 0.5) * 30 * s, rad = (20 + r() * 30) * s;
+          [-W, 0, W].forEach(function (o) { puff(g, x + o, y, rad, '255,255,255', 0.55); });
+        }
+      }
+      var t = tex(T, c); t.wrapT = T.ClampToEdgeWrapping;
+      return t;
+    });
+  }
+
+  // ---- sky ----------------------------------------------------------------------------------
+  var MOODS = {
+    clear: { top: 0x3f7fc4, mid: 0x8fc0e6, hor: 0xd8e6ea, cloud: 0xffffff, cloudA: 0.95 },
+    haze: { top: 0x8e807c, mid: 0xb89c90, hor: 0x9c6656, cloud: 0xe0c8b8, cloudA: 0.6 },
+    rain: { top: 0x5a6470, mid: 0x7c848c, hor: 0x8c9094, cloud: 0xa0a6ac, cloudA: 0.8 },
+    night: { top: 0x070a18, mid: 0x141a30, hor: 0x2a2c40, cloud: 0x3a4058, cloudA: 0.5 }
+  };
 
   function skyDome(T) {
-    var geo = new T.SphereGeometry(420, 28, 18);
-    paintSky(geo, 0x6a8eaa, 0xb7c2c0, 0xd4c4ae);
-    var mat = new T.MeshBasicMaterial({ vertexColors: T.VertexColors, side: T.BackSide, depthWrite: false, fog: false });
-    var mesh = new T.Mesh(geo, mat);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = -10;
-    mesh.userData.paintSky = paintSky;
+    var geo = new T.SphereGeometry(400, 32, 24);
+    geo.setAttribute('color', new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3));
+    var mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, depthWrite: false, fog: false }));
+    mesh.frustumCulled = false; mesh.renderOrder = -10;
+    var cg = new T.CylinderGeometry(380, 380, 220, 32, 1, true);
+    var clouds = new T.Mesh(cg, new T.MeshBasicMaterial({ map: cloudTex(T), transparent: true, side: T.BackSide, depthWrite: false, fog: false }));
+    clouds.position.y = 120; clouds.renderOrder = -9; clouds.frustumCulled = false;
+    mesh.add(clouds);
+    var sun = new T.Sprite(new T.SpriteMaterial({ map: softTex(T), color: 0xfff0d0, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.7 }));
+    sun.position.set(160, 230, 100); sun.scale.set(160, 160, 1); sun.renderOrder = -8;
+    mesh.add(sun);
+    mesh.userData = { clouds: clouds, sun: sun, cur: null };
     return mesh;
   }
 
-  function setSkyMood(sky, day, rain) {
-    if (!sky || !sky.userData.paintSky) return;
-    var key = (day ? 'd' : 'n') + (rain > 0.35 ? 'r' : 'c');
-    if (sky.userData.mood === key) return;
-    sky.userData.mood = key;
-    if (!day) sky.userData.paintSky(sky.geometry, 0x12141c, 0x2a2430, 0x1a1822);
-    else if (rain > 0.35) sky.userData.paintSky(sky.geometry, 0x6d7c88, 0xa89888, 0xb8a090);
-    else sky.userData.paintSky(sky.geometry, 0x6a8eaa, 0xb7c2c0, 0xd4c4ae);
+  // Blends toward a mood; returns the horizon colour for fog.
+  function updateSky(T, sky, mood, dt) {
+    var m = MOODS[mood], u = sky.userData;
+    if (!u.cur) u.cur = { top: new T.Color(m.top), mid: new T.Color(m.mid), hor: new T.Color(m.hor), cloud: new T.Color(m.cloud), a: m.cloudA, dirty: true };
+    var f = Math.min(1, dt * 1.5), cur = u.cur, tmp = new T.Color();
+    ['top', 'mid', 'hor', 'cloud'].forEach(function (k) { cur[k].lerp(tmp.setHex(m[k]), f); });
+    cur.a += (m.cloudA - cur.a) * f;
+    u.clouds.rotation.y += dt * 0.004;
+    u.settle = u.mood === mood ? (u.settle || 0) + dt : 0;
+    u.mood = mood;
+    if (u.settle < 5 || cur.dirty) {
+      cur.dirty = false;
+      var pos = sky.geometry.attributes.position, col = sky.geometry.attributes.color;
+      for (var i = 0; i < pos.count; i++) {
+        var h = pos.getY(i) / 400;
+        if (h <= 0) tmp.copy(cur.hor);
+        else if (h < 0.22) tmp.copy(cur.hor).lerp(cur.mid, Math.pow(h / 0.22, 0.8));
+        else tmp.copy(cur.mid).lerp(cur.top, Math.min(1, (h - 0.22) / 0.5));
+        col.setXYZ(i, tmp.r, tmp.g, tmp.b);
+      }
+      col.needsUpdate = true;
+      u.clouds.material.color.copy(cur.cloud); u.clouds.material.opacity = cur.a;
+      u.sun.material.opacity = mood === 'clear' ? 0.7 : mood === 'haze' ? 0.35 : 0;
+    }
+    return cur.hor;
   }
 
   A.view = A.view || {};
   A.view.lookKit = {
-    grassTex: grassTex, asphaltTex: asphaltTex, walkTex: walkTex, sidingTex: sidingTex,
-    barkTex: barkTex, clothTex: clothTex, skinTex: skinTex, skyDome: skyDome, setSkyMood: setSkyMood
+    grassTex: grassTex, roadTex: roadTex, walkTex: walkTex, sidingTex: sidingTex, roofTex: roofTex, brickTex: brickTex,
+    barkTex: barkTex, woodTex: woodTex, clothTex: clothTex, leafTex: leafTex, leafFillTex: leafFillTex, tuftTex: tuftTex,
+    softTex: softTex, skyDome: skyDome, updateSky: updateSky, MOODS: MOODS
   };
 })(globalThis);

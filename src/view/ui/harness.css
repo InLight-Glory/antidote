@@ -223,3 +223,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .hud-palette .hv { margin-top: 4px; }
 .hud-poiprompt { position: absolute; left: 50%; top: 68%; transform: translateX(-50%); background: rgba(30,26,10,0.8); border: 1px solid #f2c94c; padding: 6px 16px; border-radius: 8px; font-weight: 700; }
 .hud-poiprompt.dim { border-color: #777; opacity: 0.75; font-weight: 400; }
+
+.hud-help { max-width: min(760px, 92vw); }
+.hud-tip { bottom: 52px; }
+.hud-toasts { bottom: 130px; }
+.help-open .hud-tip { bottom: 190px; }
+.help-open .hud-toasts { bottom: 270px; }
+.hud-quest { top: 160px; }

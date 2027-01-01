@@ -5,7 +5,7 @@
   'use strict';
   var A = root.ANTIDOTE = root.ANTIDOTE || {};
 
-  var FOV = { first: 75, third: 70, map: 60, defense: 60 };
+  var FOV = { first: 70, third: 60, map: 60, defense: 60 };
   var AIM_ZOOM = 0.72;
   // Terrain vertices lie on a 12 m grid and spawns sit exactly on it; a vertex on the camera plane
   // (clip w == 0) rasterises as black garbage on SwiftShader, so the camera never sits on exact values.
@@ -23,7 +23,7 @@
       kind = k;
       camera.fov = FOV[k];
       camera.updateProjectionMatrix();
-      if (k === 'third') dist = mv.thirdPersonBack;
+      if (k === 'third') dist = mv.thirdPersonBack * 1.9;
     }
 
     function firstPerson(p) {
@@ -35,13 +35,13 @@
     function thirdPerson(p, dt) {
       var cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
       var fx = -Math.sin(p.yaw) * cp, fy = sp, fz = -Math.cos(p.yaw) * cp;
-      var py = p.y + mv.thirdPersonHeight + 0.18;
+      var py = p.y + mv.thirdPersonHeight - 0.2 - (p.stance === 'crouch' ? 0.45 : 0);
       // Over the right shoulder, held inside any solid beside the player.
       var rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
-      var side = A.world.collision.raycast(opts.solidsNear(p.x, p.z), p.x, p.z, rx, rz, mv.thirdPersonShoulder, py - 1.6, py + 1.0, 0.2);
+      var side = A.world.collision.raycast(opts.solidsNear(p.x, p.z), p.x, p.z, rx, rz, mv.thirdPersonShoulder * 1.5, py - 1.6, py + 1.0, 0.2);
       var px = p.x + rx * side, pz = p.z + rz * side;
       // Visual pull-back so the chunky head and torso read. Collision pull-in still uses the same solids.
-      var want = mv.thirdPersonBack * 1.55;
+      var want = mv.thirdPersonBack * 1.9;
       var horiz = want * cp;
       var target = want;
       if (horiz > 0.05) {

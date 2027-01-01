@@ -305,7 +305,7 @@
     var lockHint = el('div', 'hud-lockhint', rootEl);
     lockHint.textContent = 'Click to look around (Esc releases the mouse)';
     var help = el('div', 'hud-help', rootEl);
-      help.innerHTML = '<b>WASD</b> move &middot; <b>Mouse</b> look &middot; <b>&larr;/&rarr;</b> turn &middot; <b>Space</b> jump / vault &middot; ' +
+      var helpFull = '<b>WASD</b> move &middot; <b>Mouse</b> look &middot; <b>&larr;/&rarr;</b> turn &middot; <b>Space</b> jump / vault &middot; ' +
       '<b>Shift</b> sprint &middot; <b>C</b> crouch &middot; <b>V</b> 1st/3rd person &middot; ' +
       '<b>LMB</b> fire &middot; <b>RMB</b> aim &middot; <b>R</b> reload &middot; <b>1-3</b> weapon &middot; <b>Q</b> gadget &middot; <b>G</b> switch gadget &middot; ' +
       '<b>hold E</b> administer antidote<br>' +
@@ -314,7 +314,20 @@
       '<b>Map (M)</b>: leader <b>1-3</b> build &middot; <b>O</b> order mode (1-8 orders, select survivors, click ground) &middot; <b>Space</b> tactical pause (safe) &middot; <b>P</b> ping<br>' +
       '<b>Defense (B, leader near HQ)</b>: <b>1-7</b> wall / gate / dart / purge / flare tower / repel / mine &middot; <b>click</b> place &middot; <b>X</b> remove<br>' +
       '<b>Hive (tier 2+)</b>: lower infestation, then <b>F</b> near the hive to challenge the Broodmother · <b>X</b> skips the tutorial tip<br>' +
-      '<b>Couch</b>: Esc menu layouts · pads press <b>A</b> to join a free seat · Leader Focus / Fullscreen Defense when everyone is safe';
+      '<b>Couch</b>: Esc menu layouts · pads press <b>A</b> to join a free seat · Leader Focus / Fullscreen Defense when everyone is safe' + '<br><b>H</b> hide controls';
+      var helpShort = '<b>WASD</b> move &middot; <b>LMB</b> fire &middot; <b>hold E</b> antidote &middot; <b>V</b> view &middot; <b>M</b> Map &middot; <b>H</b> all controls';
+      var helpOpen = false, helpShown = null;
+      function drawHelp(field) {
+        var full = helpOpen || !field;
+        if (full === helpShown) return;
+        helpShown = full;
+        help.innerHTML = full ? helpFull : helpShort;
+        rootEl.classList.toggle('help-open', full);
+      }
+      drawHelp(true);
+      root.addEventListener('keydown', function (e) {
+        if (e.code === 'KeyH' && !e.repeat && !(e.target && e.target.tagName === 'INPUT')) helpOpen = !helpOpen;
+      });
     var lastRoster = '';
     var lastStatus = '';
     var combat = createCombat(rootEl);
@@ -354,6 +367,7 @@
         }
       }
       var field = !!a && a.mode === 'field';
+      drawHelp(field);
       crosshair.style.display = field && a.view !== 'third' ? 'block' : 'none';
       combat.update(vm.combat, field, crosshair);
       base.update(vm.base, field, !!v.panelOpen);
