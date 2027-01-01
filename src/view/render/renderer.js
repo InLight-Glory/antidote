@@ -14,64 +14,93 @@
 
   function createThree(container) {
     var T = root.THREE;
+    var look = A.view.lookKit || {};
     var renderer = new T.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(2, root.devicePixelRatio || 1));
+    if (T.sRGBEncoding) renderer.outputEncoding = T.sRGBEncoding;
+    renderer.toneMapping = T.NoToneMapping || 0;
+    renderer.toneMappingExposure = 1;
     container.appendChild(renderer.domElement);
     var scene = new T.Scene();
-    scene.fog = new T.Fog(0xb7c6d2, 40, 140);
+    scene.fog = new T.Fog(0xc4b8a8, 18, 88);
     var camera = new T.PerspectiveCamera(75, 1, 0.1, 1200);
-    var hemi = new T.HemisphereLight(0xffe6cc, 0x4e5a3c, 1.0);
+    var hemi = new T.HemisphereLight(0xffe8d2, 0x3e4a34, 0.7);
     scene.add(hemi);
-    var sun = new T.DirectionalLight(0xffe2c0, 1.0);
+    var sun = new T.DirectionalLight(0xffe0bc, 1.02);
     sun.position.set(46, 90, 28);
     scene.add(sun);
-    var fill = new T.DirectionalLight(0xc5dcff, 0.32);
+    var fill = new T.DirectionalLight(0x9eb8d8, 0.24);
     fill.position.set(-36, 28, -24);
     scene.add(fill);
+    var rim = new T.DirectionalLight(0xffc8b0, 0.2);
+    rim.position.set(-10, 18, 40);
+    scene.add(rim);
 
-    // r128 Lambert ignores flatShading, so Phong with a black specular gives the faceted look.
-    // shininess must stay > 0: pow(dotNH, 0) is undefined in GLSL and renders black on some GPUs.
-    function flat(color) { return new T.MeshPhongMaterial({ color: color, flatShading: false, shininess: 14, specular: 0x1a1a1a }); }
+    var sky = look.skyDome ? look.skyDome(T) : null;
+    if (sky) scene.add(sky);
+
+    function flat(color, extra) {
+      var o = { color: color, flatShading: false, shininess: 16, specular: 0x1c1c1c };
+      if (extra) for (var k in extra) o[k] = extra[k];
+      return new T.MeshPhongMaterial(o);
+    }
+
+    var grassMap = look.grassTex ? look.grassTex(T) : null;
+    var asphaltMap = look.asphaltTex ? look.asphaltTex(T) : null;
+    var walkMap = look.walkTex ? look.walkTex(T) : null;
+    var barkMap = look.barkTex ? look.barkTex(T) : null;
 
     var mats = {
-      pine: flat(0x3f8f4c),
-      pineDark: flat(0x2d7340),
-      oak: flat(0x4f9a42),
-      oakLight: flat(0x6fb352),
-      trunk: flat(0x7a5234),
-      rock: flat(0x9aa0a6),
-      rockDark: flat(0x7e858c),
-      nest: flat(0x8d3aa0),
+      pine: flat(0x3a7d40),
+      pineDark: flat(0x2c6434),
+      oak: flat(0x458a3c),
+      oakLight: flat(0x5a9a46),
+      trunk: flat(0x6b442c, { map: barkMap }),
+      rock: flat(0x8a8680),
+      rockDark: flat(0x6e6a64),
+      nest: flat(0x7a3288),
       nestCured: flat(0x6fe3a0),
-      loot: flat(0x8a5a32),
-      lootLid: flat(0xc4a15a),
+      loot: flat(0x7a4e2c),
+      lootLid: flat(0xb8904e),
       lootBand: flat(0x3d3428),
-      wood: flat(0x9a7350),
-      woodDark: flat(0x5c4634),
-      roof: flat(0x8a4034),
-      metal: flat(0x8b959e),
+      wood: flat(0x8a6848),
+      woodDark: flat(0x4e3a2a),
+      roof: flat(0x6e342c),
+      metal: flat(0x7a848c),
       door: flat(0x3a2a1e),
       doorOpen: flat(0x1a120e),
-      glass: flat(0x6f8ea3),
+      glass: flat(0x7aa0b4, { shininess: 60, specular: 0x88aacc }),
       trim: flat(0xd8c7a6),
-      canvas: flat(0xe7e1d4)
+      canvas: flat(0xe7e1d4),
+      asphalt: flat(0xffffff, { map: asphaltMap, shininess: 8 }),
+      walk: flat(0xffffff, { map: walkMap, shininess: 6 }),
+      curb: flat(0x6a6660),
+      carA: flat(0x6a3030),
+      carB: flat(0x2e3e52),
+      carC: flat(0x4a4e42),
+      tire: flat(0x1a1a1c),
+      lamp: flat(0x3a3e42),
+      glow: new T.MeshBasicMaterial({ color: 0xffe2a8 }),
+      fence: flat(0xc8b89a),
+      dirt: flat(0x5a4a34)
     };
     var geo = {
       trunk: new T.CylinderGeometry(0.22, 0.34, 2.4, 10),
-      pineLow: new T.ConeGeometry(1.7, 2.6, 12),
-      pineHigh: new T.ConeGeometry(1.15, 2.1, 12),
-      oakBig: new T.SphereGeometry(1.65, 12, 10),
-      oakSmall: new T.SphereGeometry(1.05, 10, 8),
+      oakBig: new T.SphereGeometry(1.22, 14, 12),
+      oakSmall: new T.SphereGeometry(0.82, 12, 10),
       rock: new T.DodecahedronGeometry(1, 1),
-      nest: new T.SphereGeometry(1.05, 10, 8),
+      nest: new T.SphereGeometry(1.05, 12, 10),
       loot: new T.BoxGeometry(0.78, 0.42, 0.56),
       lootLid: new T.BoxGeometry(0.82, 0.1, 0.6),
       box: new T.BoxGeometry(1, 1, 1),
+      cyl: new T.CylinderGeometry(1, 1, 1, 10),
+      sphere: new T.SphereGeometry(1, 12, 10),
       pyramid: new T.ConeGeometry(Math.SQRT1_2, 1, 4)
     };
     geo.pyramid.rotateY(Math.PI / 4);
-    var groundColors = [0x4e7340, 0x466838, 0x567244, 0x6a6840];
+    var groundColors = [0x345028, 0x304a26, 0x3a562c, 0x324c28];
     var DIMS = A.dataApi.balance().collision.poi;
+    var HOUSE = [0xb9a48a, 0x8aa0a8, 0xc4b090, 0x9aaa78, 0xb09088];
 
     function part(g, geom, mat, x, y, z, sx, sy, sz) {
       var m = new T.Mesh(geom, mat);
@@ -84,57 +113,125 @@
     function tree(g, t, y) {
       var s = t.s;
       var spin = vary(t.id) * Math.PI * 2;
-      part(g, geo.trunk, mats.trunk, t.x, y + 1.2 * s, t.z, s, s, s);
+      part(g, geo.trunk, mats.trunk, t.x, y + 1.25 * s, t.z, s * 1.15, s, s * 1.15);
+      part(g, geo.cyl, mats.trunk, t.x + 0.35 * s, y + 2.15 * s, t.z + 0.05 * s, 0.1 * s, 0.85 * s, 0.1 * s).rotation.z = 0.75;
+      part(g, geo.cyl, mats.trunk, t.x - 0.28 * s, y + 2.35 * s, t.z - 0.1 * s, 0.08 * s, 0.7 * s, 0.08 * s).rotation.z = -0.7;
       if (t.kind === 'pine') {
-        part(g, geo.oakBig, mats.pine, t.x, y + 3.2 * s, t.z, s * 0.95, s * 0.85, s * 0.95).rotation.y = spin;
-        part(g, geo.oakSmall, mats.pineDark, t.x + Math.cos(spin) * 0.45 * s, y + 4.15 * s, t.z + Math.sin(spin) * 0.35 * s, s * 0.85, s * 0.8, s * 0.85);
-        part(g, geo.oakSmall, mats.pine, t.x - Math.cos(spin) * 0.3 * s, y + 4.9 * s, t.z - Math.sin(spin) * 0.25 * s, s * 0.62, s * 0.6, s * 0.62);
+        part(g, geo.oakBig, mats.pine, t.x, y + 3.7 * s, t.z, s * 0.82, s * 0.95, s * 0.82).rotation.y = spin;
+        part(g, geo.oakSmall, mats.pineDark, t.x + Math.cos(spin) * 0.32 * s, y + 4.55 * s, t.z + Math.sin(spin) * 0.26 * s, s * 0.72, s * 0.72, s * 0.72);
+        part(g, geo.oakSmall, mats.pine, t.x - Math.cos(spin) * 0.28 * s, y + 4.95 * s, t.z - Math.sin(spin) * 0.22 * s, s * 0.62, s * 0.72, s * 0.62);
+        part(g, geo.oakSmall, mats.pineDark, t.x, y + 5.4 * s, t.z, s * 0.4, s * 0.55, s * 0.4);
       } else {
-        part(g, geo.oakBig, mats.oak, t.x, y + 3.5 * s, t.z, s * 1.05, s * 0.9, s * 1.05).rotation.y = spin;
-        part(g, geo.oakSmall, mats.oakLight, t.x + Math.cos(spin) * 0.85 * s, y + 3.9 * s, t.z + Math.sin(spin) * 0.85 * s, s, s * 0.85, s);
-        part(g, geo.oakSmall, mats.oak, t.x - Math.cos(spin) * 0.7 * s, y + 4.15 * s, t.z - Math.sin(spin) * 0.55 * s, s * 0.9, s * 0.8, s * 0.9);
-        part(g, geo.oakSmall, mats.oakLight, t.x + Math.sin(spin) * 0.3 * s, y + 4.7 * s, t.z - Math.cos(spin) * 0.25 * s, s * 0.75, s * 0.7, s * 0.75);
+        part(g, geo.oakBig, mats.oak, t.x, y + 4.15 * s, t.z, s * 0.82, s * 0.7, s * 0.84).rotation.y = spin;
+        part(g, geo.oakSmall, mats.oakLight, t.x + Math.cos(spin) * 0.7 * s, y + 4.0 * s, t.z + Math.sin(spin) * 0.58 * s, s * 0.68, s * 0.55, s * 0.64);
+        part(g, geo.oakSmall, mats.oak, t.x - Math.cos(spin) * 0.62 * s, y + 4.45 * s, t.z - Math.sin(spin) * 0.48 * s, s * 0.62, s * 0.55, s * 0.6);
+        part(g, geo.oakSmall, mats.oakLight, t.x + Math.sin(spin) * 0.26 * s, y + 4.9 * s, t.z - Math.cos(spin) * 0.22 * s, s * 0.5, s * 0.48, s * 0.48);
+        part(g, geo.oakSmall, mats.oak, t.x - 0.16 * s, y + 3.85 * s, t.z + 0.5 * s, s * 0.48, s * 0.42, s * 0.46);
+        part(g, geo.oakSmall, mats.oakLight, t.x + 0.38 * s, y + 4.55 * s, t.z - 0.32 * s, s * 0.44, s * 0.4, s * 0.42);
       }
     }
 
-    // Visual footprint ~0.72 s and top at +1.0 s, matching the rock collider.
     function rock(g, r, y) {
       var v = vary(r.id);
-      var m = part(g, geo.rock, v < 0.5 ? mats.rock : mats.rockDark, r.x, y + 0.3 * r.s, r.z, 0.8 * r.s, 0.7 * r.s, 0.8 * r.s);
+      var m = part(g, geo.rock, v < 0.5 ? mats.rock : mats.rockDark, r.x, y + 0.32 * r.s, r.z, 0.82 * r.s, 0.68 * r.s, 0.82 * r.s);
       m.rotation.set(v * 0.3, v * Math.PI * 2, 0);
+      part(g, geo.rock, mats.rockDark, r.x + 0.28 * r.s, y + 0.18 * r.s, r.z - 0.16 * r.s, 0.42 * r.s, 0.32 * r.s, 0.4 * r.s);
     }
 
-    // Buildings fill the collider box (w x d x h) of their kind.
+    function car(g, x, y, z, rot, tint) {
+      var body = tint < 0.33 ? mats.carA : (tint < 0.66 ? mats.carB : mats.carC);
+      var c = new T.Group();
+      c.position.set(x, y, z);
+      c.rotation.y = rot;
+      part(c, geo.box, body, 0, 0.4, 0, 1.72, 0.38, 3.35);
+      part(c, geo.box, body, 0, 0.72, -0.2, 1.58, 0.34, 1.65);
+      part(c, geo.box, mats.glass, 0, 0.78, -0.18, 1.42, 0.26, 1.42);
+      part(c, geo.box, mats.metal, 0, 0.34, 1.62, 1.55, 0.16, 0.16);
+      part(c, geo.box, mats.metal, 0, 0.34, -1.62, 1.5, 0.14, 0.14);
+      part(c, geo.box, mats.glow, -0.55, 0.42, 1.68, 0.22, 0.1, 0.06);
+      part(c, geo.box, mats.glow, 0.55, 0.42, 1.68, 0.22, 0.1, 0.06);
+      [[-0.78, 1.08], [0.78, 1.08], [-0.78, -1.08], [0.78, -1.08]].forEach(function (w) {
+        var tire = part(c, geo.cyl, mats.tire, w[0], 0.28, w[1], 0.3, 0.18, 0.3);
+        tire.rotation.z = Math.PI / 2;
+        var hub = part(c, geo.cyl, mats.metal, w[0] * 1.02, 0.28, w[1], 0.14, 0.2, 0.14);
+        hub.rotation.z = Math.PI / 2;
+      });
+      g.add(c);
+    }
+
+    function pole(g, x, y, z) {
+      part(g, geo.cyl, mats.lamp, x, y + 2.4, z, 0.08, 4.8, 0.08);
+      part(g, geo.box, mats.lamp, x + 0.45, y + 4.7, z, 1.0, 0.08, 0.08);
+      part(g, geo.sphere, mats.glow, x + 0.9, y + 4.55, z, 0.16, 0.12, 0.16);
+    }
+
+    function fenceRun(g, x, y, z, len, alongX) {
+      var n = Math.max(2, Math.round(len / 0.7));
+      for (var i = 0; i <= n; i++) {
+        var t = (i / n - 0.5) * len;
+        part(g, geo.box, mats.fence, alongX ? x + t : x, y + 0.55, alongX ? z : z + t, 0.08, 1.1, 0.08);
+      }
+      part(g, geo.box, mats.fence, x, y + 0.85, z, alongX ? len : 0.05, 0.06, alongX ? 0.05 : len);
+      part(g, geo.box, mats.fence, x, y + 0.4, z, alongX ? len : 0.05, 0.06, alongX ? 0.05 : len);
+    }
+
+    function roadStrip(g, x, z, w, d, alongZ) {
+      var steps = 8;
+      for (var i = 0; i < steps; i++) {
+        var t = (i + 0.5) / steps;
+        var px = alongZ ? x : x + (t - 0.5) * w;
+        var pz = alongZ ? z + (t - 0.5) * d : z;
+        var y = groundY(px, pz) + 0.035;
+        var sw = alongZ ? w : w / steps + 0.05;
+        var sd = alongZ ? d / steps + 0.05 : d;
+        part(g, geo.box, mats.asphalt, px, y, pz, sw, 0.05, sd);
+        if (alongZ) {
+          part(g, geo.box, mats.walk, px - w * 0.5 - 0.7, y + 0.02, pz, 1.2, 0.06, sd);
+          part(g, geo.box, mats.walk, px + w * 0.5 + 0.7, y + 0.02, pz, 1.2, 0.06, sd);
+        } else {
+          part(g, geo.box, mats.walk, px, y + 0.02, pz - d * 0.5 - 0.7, sw, 0.06, 1.2);
+          part(g, geo.box, mats.walk, px, y + 0.02, pz + d * 0.5 + 0.7, sw, 0.06, 1.2);
+        }
+      }
+    }
+
     function poi(g, p, y) {
       var d = DIMS[p.kind];
       var door = p.looted ? mats.doorOpen : mats.door;
       var b = new T.Group();
       b.position.set(p.x, y, p.z);
       b.rotation.y = p.rot;
+      var siding = flat(HOUSE[Math.floor(vary(p.id) * HOUSE.length)], { map: look.sidingTex ? look.sidingTex(T, HOUSE[Math.floor(vary(p.id) * HOUSE.length)]) : null });
       if (p.kind === 'shack') {
-        part(b, geo.box, mats.wood, 0, 1.35, 0, d.w, 2.7, d.d);
-        part(b, geo.box, mats.trim, 0, 0.18, 0, d.w + 0.08, 0.28, d.d + 0.08);
+        part(b, geo.box, siding, 0, 1.35, 0, d.w, 2.7, d.d);
+        part(b, geo.box, mats.trim, 0, 0.16, 0, d.w + 0.16, 0.28, d.d + 0.16);
         var rise = Math.max(0.7, d.h - 2.7);
-        var roofL = part(b, geo.box, mats.roof, -d.w * 0.22, 2.7 + rise * 0.42, 0, d.w * 0.62, 0.12, d.d + 0.45);
-        var roofR = part(b, geo.box, mats.roof, d.w * 0.22, 2.7 + rise * 0.42, 0, d.w * 0.62, 0.12, d.d + 0.45);
-        roofL.rotation.z = 0.48;
-        roofR.rotation.z = -0.48;
-        part(b, geo.box, door, 0, 1.0, d.d / 2 + 0.04, 1.15, 1.95, 0.08);
-        part(b, geo.box, mats.trim, -d.w * 0.28, 1.7, d.d / 2 + 0.03, 0.82, 0.82, 0.05);
-        part(b, geo.box, mats.trim, d.w * 0.28, 1.7, d.d / 2 + 0.03, 0.82, 0.82, 0.05);
-        part(b, geo.box, mats.glass, -d.w * 0.28, 1.7, d.d / 2 + 0.06, 0.62, 0.62, 0.04);
-        part(b, geo.box, mats.glass, d.w * 0.28, 1.7, d.d / 2 + 0.06, 0.62, 0.62, 0.04);
+        var roofL = part(b, geo.box, mats.roof, -d.w * 0.24, 2.7 + rise * 0.42, 0, d.w * 0.66, 0.14, d.d + 0.7);
+        var roofR = part(b, geo.box, mats.roof, d.w * 0.24, 2.7 + rise * 0.42, 0, d.w * 0.66, 0.14, d.d + 0.7);
+        roofL.rotation.z = 0.5;
+        roofR.rotation.z = -0.5;
+        part(b, geo.box, mats.roof, 0, 2.7 + rise * 0.85, 0, 0.18, 0.16, d.d + 0.75);
+        part(b, geo.box, mats.woodDark, d.w * 0.28, 3.15, -d.d * 0.18, 0.38, 0.9, 0.38);
+        part(b, geo.box, door, 0, 1.0, d.d / 2 + 0.05, 1.15, 1.95, 0.08);
+        part(b, geo.box, mats.trim, 0, 2.05, d.d / 2 + 0.06, 1.35, 0.12, 0.08);
+        part(b, geo.box, mats.wood, 0, 0.12, d.d / 2 + 0.55, 1.8, 0.16, 1.0);
+        part(b, geo.box, mats.trim, -d.w * 0.28, 1.7, d.d / 2 + 0.03, 0.9, 0.9, 0.05);
+        part(b, geo.box, mats.trim, d.w * 0.28, 1.7, d.d / 2 + 0.03, 0.9, 0.9, 0.05);
+        part(b, geo.box, mats.glass, -d.w * 0.28, 1.7, d.d / 2 + 0.06, 0.68, 0.68, 0.04);
+        part(b, geo.box, mats.glass, d.w * 0.28, 1.7, d.d / 2 + 0.06, 0.68, 0.68, 0.04);
+        fenceRun(b, 0, 0, d.d / 2 + 1.6, d.w + 1.2, true);
       } else if (p.kind === 'depot') {
         part(b, geo.box, mats.metal, 0, (d.h - 0.25) / 2, 0, d.w, d.h - 0.25, d.d);
-        part(b, geo.box, mats.trim, 0, 0.22, 0, d.w + 0.06, 0.36, d.d + 0.06);
-        part(b, geo.box, mats.woodDark, 0, d.h - 0.08, 0, d.w + 0.45, 0.22, d.d + 0.45);
+        part(b, geo.box, mats.trim, 0, 0.22, 0, d.w + 0.08, 0.36, d.d + 0.08);
+        part(b, geo.box, mats.woodDark, 0, d.h - 0.08, 0, d.w + 0.5, 0.22, d.d + 0.5);
         part(b, geo.box, door, 0, 1.5, d.d / 2 + 0.04, 2.4, 2.9, 0.08);
         part(b, geo.box, mats.trim, -d.w * 0.28, 2.35, d.d / 2 + 0.03, 1.25, 0.95, 0.05);
         part(b, geo.box, mats.trim, d.w * 0.28, 2.35, d.d / 2 + 0.03, 1.25, 0.95, 0.05);
         part(b, geo.box, mats.glass, -d.w * 0.28, 2.35, d.d / 2 + 0.06, 1.05, 0.75, 0.04);
         part(b, geo.box, mats.glass, d.w * 0.28, 2.35, d.d / 2 + 0.06, 1.05, 0.75, 0.04);
+        part(b, geo.box, mats.carB, d.w * 0.15, 3.4, 0, 1.4, 0.5, 1.1);
       } else {
-        part(b, geo.box, mats.woodDark, 0, 1.5, 0, d.w, 3, d.d);
+        part(b, geo.box, siding, 0, 1.5, 0, d.w, 3, d.d);
         part(b, geo.box, mats.glass, 0, 1.8, d.d / 2 + 0.04, 0.7, 0.7, 0.05);
         var px = d.w / 2 - 0.3, pz = d.d / 2 - 0.3;
         for (var i = 0; i < 4; i++) {
@@ -173,10 +270,45 @@
       pg.computeVertexNormals();
       var shade = groundColors[view.zone.tier % groundColors.length];
       if ((view.cx + view.cz) % 2) shade = new T.Color(shade).multiplyScalar(0.94).getHex();
-      var ground = new T.Mesh(pg, flat(shade));
+      var ground = new T.Mesh(pg, flat(shade, { map: grassMap }));
       ground.position.set(view.cx * S + S / 2, 0, view.cz * S + S / 2);
       ground.userData.own = true;
       g.add(ground);
+      var midX = view.cx * S + S / 2;
+      var midZ = view.cz * S + S / 2;
+      roadStrip(g, midX, midZ, 7.2, S, true);
+      roadStrip(g, midX, midZ, S, 7.2, false);
+      var poleY = groundY(midX + 5.4, midZ + 5.4);
+      pole(g, midX + 5.4, poleY, midZ + 5.4);
+      var pole2Y = groundY(midX + 5.4, midZ - 16);
+      pole(g, midX + 5.4, pole2Y, midZ - 16);
+      part(g, geo.box, mats.lamp, midX + 5.4, Math.max(poleY, pole2Y) + 4.55, midZ - 5.3, 0.03, 0.03, 21.2);
+      var cv = vary(key);
+      car(g, midX + 5.6, groundY(midX + 5.6, midZ - 10), midZ - 10, 0.08, cv);
+      if (cv > 0.35) car(g, midX - 5.7, groundY(midX - 5.7, midZ + 12), midZ + 12, Math.PI + 0.1, 1 - cv);
+      function dressHouse(hx, hz, tint) {
+        if (Math.hypot(hx, hz) < 16) return;
+        var house = new T.Group();
+        house.position.set(hx, groundY(hx, hz), hz);
+        house.rotation.y = (hx > midX ? -1 : 1) * 0.15;
+        var siding = flat(HOUSE[Math.floor(tint * HOUSE.length)], { map: look.sidingTex ? look.sidingTex(T, HOUSE[Math.floor(tint * HOUSE.length)]) : null });
+        part(house, geo.box, siding, 0, 1.45, 0, 5.4, 2.9, 4.6);
+        part(house, geo.box, mats.trim, 0, 0.14, 0, 5.6, 0.26, 4.8);
+        var rl = part(house, geo.box, mats.roof, -1.25, 3.22, 0, 3.3, 0.14, 5.2);
+        var rr = part(house, geo.box, mats.roof, 1.25, 3.22, 0, 3.3, 0.14, 5.2);
+        rl.rotation.z = 0.5; rr.rotation.z = -0.5;
+        part(house, geo.box, mats.woodDark, 1.5, 3.35, -0.8, 0.36, 0.85, 0.36);
+        part(house, geo.box, mats.door, 0, 1.0, 2.34, 1.0, 1.9, 0.08);
+        part(house, geo.box, mats.glass, -1.45, 1.72, 2.32, 0.72, 0.72, 0.05);
+        part(house, geo.box, mats.glass, 1.45, 1.72, 2.32, 0.72, 0.72, 0.05);
+        part(house, geo.box, mats.wood, 0, 0.1, 2.85, 1.7, 0.14, 0.9);
+        g.add(house);
+        part(g, geo.oakSmall, mats.oak, hx + 3.2, groundY(hx + 3.2, hz + 1.4) + 0.7, hz + 1.4, 0.7, 0.55, 0.7);
+      }
+      dressHouse(midX + 16, midZ + 16, cv);
+      if (cv > 0.4) dressHouse(midX - 16, midZ - 15, 1 - cv);
+      part(g, geo.oakSmall, mats.oakLight, midX + 8.2, groundY(midX + 8.2, midZ + 8) + 0.55, midZ + 8, 0.55, 0.42, 0.55);
+      part(g, geo.rock, mats.dirt, midX - 9, groundY(midX - 9, midZ + 7) + 0.04, midZ + 7, 1.4, 0.08, 1.1);
       view.trees.forEach(function (t) { tree(g, t, groundY(t.x, t.z)); });
       view.rocks.forEach(function (r) { rock(g, r, groundY(r.x, r.z)); });
       view.nests.forEach(function (n) {
@@ -186,12 +318,15 @@
         part(g, geo.nest, nestMat, n.x, ny + 0.7 * s, n.z, s, s * 0.7, s);
         part(g, geo.nest, nestMat, n.x + 0.45 * s, ny + 0.55 * s, n.z + 0.2 * s, s * 0.55, s * 0.45, s * 0.55);
         part(g, geo.nest, nestMat, n.x - 0.35 * s, ny + 0.5 * s, n.z - 0.25 * s, s * 0.5, s * 0.4, s * 0.48);
+        part(g, geo.cyl, nestMat, n.x, ny + 1.15 * s, n.z, 0.08 * s, 0.7 * s, 0.08 * s);
       });
       view.loot.forEach(function (l) {
         var y = groundY(l.x, l.z);
         part(g, geo.loot, mats.loot, l.x, y + 0.21, l.z, 1, 1, 1);
         part(g, geo.lootLid, mats.lootLid, l.x, y + 0.47, l.z, 1, 1, 1);
         part(g, geo.box, mats.lootBand, l.x, y + 0.28, l.z, 0.08, 0.5, 0.6);
+        part(g, geo.box, mats.metal, l.x - 0.34, y + 0.21, l.z, 0.06, 0.4, 0.54);
+        part(g, geo.box, mats.metal, l.x + 0.34, y + 0.21, l.z, 0.06, 0.4, 0.54);
       });
       view.pois.forEach(function (p) { poi(g, p, groundY(p.x, p.z)); });
       g.userData.center = { x: view.cx * S + S / 2, z: view.cz * S + S / 2 };
@@ -233,7 +368,6 @@
     var hit = new T.Vector3();
     var ndc = new T.Vector2();
 
-    // Viewport pixel -> world point on the terrain (plane at y=0, refined once at the local height).
     function screenToWorld(px, py) {
       var el = renderer.domElement;
       var w = el.clientWidth || 1, h = el.clientHeight || 1;
@@ -250,14 +384,13 @@
     var ringMat = new T.MeshBasicMaterial({ color: SAFE_COLOR, side: T.DoubleSide });
     var ring = new T.Mesh(new T.RingGeometry(R - 0.35, R + 0.35, 128), ringMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.06;
+    ring.position.y = 0.08;
     scene.add(ring);
-    var wallMat = new T.MeshBasicMaterial({ color: SAFE_COLOR, transparent: true, opacity: 0.12, side: T.DoubleSide, depthWrite: false });
+    var wallMat = new T.MeshBasicMaterial({ color: SAFE_COLOR, transparent: true, opacity: 0.1, side: T.DoubleSide, depthWrite: false });
     var wall = new T.Mesh(new T.CylinderGeometry(R, R, 2.5, 96, 1, true), wallMat);
     wall.position.y = 1.25;
     scene.add(wall);
 
-    // ---- HQ outpost: stash crates, workshop bench, infirmary tent, flag, floating labels ----------
     var hqGroup = null;
     function label(text, color) {
       var c = root.document.createElement('canvas');
@@ -285,6 +418,7 @@
       part(g, geo.box, mats.woodDark, s.x + 0.7, s.y + 0.4, s.z + 0.3, 1.0, 0.8, 0.9);
       part(g, geo.box, mats.wood, s.x - 0.1, s.y + 1.2, s.z + 0.1, 0.9, 0.6, 0.9);
       part(g, geo.box, tarp, s.x, s.y + 0.03, s.z, 3, 0.06, 2.4);
+      part(g, geo.box, mats.metal, s.x - 0.6, s.y + 0.45, s.z, 1.14, 0.08, 1.14);
       var w = at('workshop');
       part(g, geo.box, mats.woodDark, w.x, w.y + 0.9, w.z, 2.4, 0.12, 1.1);
       for (var i = 0; i < 4; i++) part(g, geo.box, mats.wood, w.x + (i < 2 ? -1.05 : 1.05), w.y + 0.42, w.z + (i % 2 ? -0.45 : 0.45), 0.12, 0.84, 0.12);
@@ -304,6 +438,7 @@
       var cy = groundY(hq.x, hq.z);
       part(g, geo.box, mats.metal, hq.x, cy + 2.5, hq.z, 0.1, 5, 0.1);
       part(g, geo.box, green, hq.x + 0.55, cy + 4.6, hq.z, 1.0, 0.6, 0.04);
+      fenceRun(g, hq.x, cy, hq.z - 8.5, 10, true);
       var tags = [['HQ', '#6fe3a0', hq.x, cy + 5.6, hq.z], ['STASH', '#f2c94c', s.x, s.y + 2.4, s.z],
         ['WORKSHOP', '#f2c94c', w.x, w.y + 3.4, w.z], ['INFIRMARY', '#ff8a8a', f.x, f.y + 3.4, f.z]];
       tags.forEach(function (t) { var sp = label(t[0], t[1]); sp.position.set(t[2], t[3], t[4]); g.add(sp); });
@@ -314,36 +449,45 @@
     var avatars = {};
     var crownGeo = new T.TorusGeometry(0.22, 0.035, 6, 12);
     var crownMat = new T.MeshBasicMaterial({ color: 0xffd700 });
-    var skinMat = new T.MeshLambertMaterial({ color: 0xe2b48c });
+    var blobMat = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
+    var blobGeo = new T.CircleGeometry(0.55, 16);
+    blobGeo.rotateX(-Math.PI / 2);
     function heldGun(kind) {
       var g = new T.Group();
       var dark = new T.MeshLambertMaterial({ color: 0x2a2d33 });
       var metal = new T.MeshLambertMaterial({ color: 0x7d8a94 });
       var green = new T.MeshLambertMaterial({ color: 0x3d8f4a });
       if (kind === 'baton') {
-        part(g, geo.box, dark, 0, 0, -0.34, 0.06, 0.06, 0.78);
+        part(g, geo.cyl, dark, 0, 0, -0.34, 0.035, 0.78, 0.035).rotation.x = Math.PI / 2;
+        part(g, geo.cyl, metal, 0, 0, -0.08, 0.045, 0.16, 0.045).rotation.x = Math.PI / 2;
       } else if (kind === 'purge') {
-        part(g, geo.box, green, 0, 0, -0.22, 0.14, 0.14, 0.48);
-        part(g, geo.box, dark, 0, 0, -0.5, 0.09, 0.09, 0.1);
+        part(g, geo.box, green, 0, 0, -0.22, 0.16, 0.16, 0.5);
+        part(g, geo.cyl, dark, 0, 0.01, -0.52, 0.05, 0.16, 0.05).rotation.x = Math.PI / 2;
+        part(g, geo.box, dark, 0, -0.12, 0.02, 0.06, 0.16, 0.07);
       } else {
-        part(g, geo.box, metal, 0, 0.01, -0.22, 0.07, 0.09, 0.42);
-        part(g, geo.box, dark, 0, -0.09, 0.02, 0.06, 0.14, 0.07);
-        part(g, geo.box, new T.MeshBasicMaterial({ color: 0x4fe3e3 }), 0, 0.02, -0.44, 0.04, 0.04, 0.04);
+        part(g, geo.box, metal, 0, 0.02, -0.24, 0.09, 0.11, 0.46);
+        part(g, geo.box, dark, 0, 0.08, -0.22, 0.08, 0.035, 0.4);
+        part(g, geo.box, dark, 0, -0.12, 0.02, 0.065, 0.18, 0.09);
+        part(g, geo.cyl, dark, 0, 0.02, -0.52, 0.024, 0.16, 0.024).rotation.x = Math.PI / 2;
+        part(g, geo.box, new T.MeshBasicMaterial({ color: 0x4fe3e3 }), 0, 0.03, -0.62, 0.038, 0.038, 0.038);
       }
-      g.position.set(0.42, 0.62, -0.22);
+      g.position.set(0.46, 0.7, -0.22);
       return g;
     }
     function avatar(p) {
       if (avatars[p.id]) return avatars[p.id];
       var built = A.view.styleKit.makePerson(T, {
-        skin: 0xe0b089, cloth: p.color, pants: 0x2a3344, hair: 0x2a211c, infected: false, headScale: 1.05
+        skin: 0xe0b089, cloth: p.color, pants: 0x2c3344, hair: 0x2a211c, infected: false, headScale: 1.14,
+        glove: 0x2c2824, trim: 0x2a2420
       });
       var g = built.group;
       var crown = new T.Mesh(crownGeo, crownMat);
       crown.rotation.x = Math.PI / 2;
-      crown.position.y = 2.16;
+      crown.position.y = 2.32;
+      var blob = new T.Mesh(blobGeo, blobMat);
+      blob.position.y = 0.04;
       var guns = { tranq: heldGun('tranq'), baton: heldGun('baton'), purge: heldGun('purge') };
-      g.add(crown, guns.tranq, guns.baton, guns.purge);
+      g.add(crown, blob, guns.tranq, guns.baton, guns.purge);
       g.userData = { crown: crown, guns: guns };
       scene.add(g);
       avatars[p.id] = g;
@@ -353,8 +497,8 @@
     var markGeo = new T.CylinderGeometry(0.15, 0.15, 6, 6);
     var markMeshes = [];
     var lastMarksSig = '';
-    var skyDay = new T.Color(0x8eafc8), skyNight = new T.Color(0x1a1822), skyRain = new T.Color(0xb09a90);
-    var sky = new T.Color();
+    var skyDay = new T.Color(0xc4b8a8), skyNight = new T.Color(0x1a1822), skyRain = new T.Color(0x8a8074);
+    var skyCol = new T.Color();
     var lastT = null;
 
     function render(state, vm) {
@@ -364,8 +508,6 @@
       lastT = t;
       var P = A.session.players;
       var ap = vm.active ? P.byId(state, vm.active.id) : null;
-      var firstPerson = !!ap && ap.mode === 'field' && ap.view !== 'third';
-
       var seen = {};
       vm.players.forEach(function (p) {
         var g = avatar(p);
@@ -406,11 +548,17 @@
 
       var w = state.weather;
       var day = vm.clock.phase === 'day';
-      hemi.intensity = (day ? 0.7 : 0.34) * (1 - 0.22 * w.intensity);
-      sun.intensity = (day ? 1.15 : 0.18) * (1 - 0.5 * w.intensity);
-      sky.copy(day ? skyDay : skyNight).lerp(skyRain, w.intensity * (day ? 0.8 : 0.25));
-      scene.background = sky;
-      scene.fog.color = sky;
+      hemi.intensity = (day ? 0.82 : 0.32) * (1 - 0.18 * w.intensity);
+      sun.intensity = (day ? 1.12 : 0.18) * (1 - 0.4 * w.intensity);
+      fill.intensity = day ? 0.28 : 0.12;
+      rim.intensity = day ? 0.2 : 0.08;
+      skyCol.copy(day ? skyDay : skyNight).lerp(skyRain, w.intensity * (day ? 0.8 : 0.25));
+      scene.background = sky ? null : skyCol;
+      scene.fog.color = skyCol;
+      if (sky) {
+        sky.position.copy(camera.position);
+        if (look.setSkyMood) look.setSkyMood(sky, day, w.intensity);
+      }
 
       var mapCam = vm.map ? vm.map.camera : null;
       var defCam = vm.defense ? vm.defense.camera : null;
@@ -426,7 +574,7 @@
         var camH = useMap && mapCam ? mapCam.height : (useDef && defCam ? defCam.height : 150);
         if (kind === 'map') { scene.fog.near = camH + 250; scene.fog.far = camH + 500; }
         else if (kind === 'defense') { scene.fog.near = camH + 40; scene.fog.far = camH + 180; }
-        else if (kind) { scene.fog.near = Math.min(w.fogNear, 24); scene.fog.far = Math.min(w.fogFar, 105); far = w.fogFar; }
+        else if (kind) { scene.fog.near = Math.min(w.fogNear, 16); scene.fog.far = Math.min(w.fogFar, 72); far = w.fogFar; }
         var half = A.dataApi.bal('world.chunkSize') * 0.71;
         for (var key in chunks) {
           var c = chunks[key].userData.center;
@@ -436,6 +584,7 @@
         rain.update(dt, camera.position, w.intensity, kind === 'first' || kind === 'third');
         actors.update(dt, { player: player, cameraKind: kind, players: P.list(state) });
         mapLayer.update(vm, kind, camH, t / 1000);
+        if (sky) sky.position.copy(camera.position);
         return kind;
       }
 
@@ -453,7 +602,6 @@
           if (!pp) continue;
           var rx = Math.floor(pane.rect.x * W), ry = Math.floor(pane.rect.y * H);
           var rw = Math.ceil(pane.rect.w * W), rh = Math.ceil(pane.rect.h * H);
-          // CSS y is top-down; WebGL scissor y is bottom-up.
           var sy = H - ry - rh;
           renderer.setViewport(rx, sy, rw, rh);
           renderer.setScissor(rx, sy, rw, rh);

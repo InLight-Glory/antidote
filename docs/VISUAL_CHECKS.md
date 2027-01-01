@@ -7,12 +7,12 @@ Playtest notes for the FPR harness. Use this list after any shot or model change
 - Hitscan still starts at the eye. The drawn shot is a short cyan dart beam or green purge beam that starts at the weapon and ends on the same impact point.
 - Defense turrets record the same kind of beam, from the turret to the swarm unit.
 - Inventory cells show an icon per item id. Quantity stays in the corner. The full name stays on hover. `Components` and `Charm of Hope` no longer share a label.
-- Players and hosts use the cartoon kit: big heads, hair, eyes, mouths, jacket shoulders, and a held weapon. The leader mark is a thin gold ring. A first-person pane hides that pane's own body, including couch seats.
-- Infected hosts have green skin, blotches, pale eyes, an open mouth with teeth, and messy hair. Restored hosts switch back to a calm face and warm skin. Stunned hosts still read cyan.
+- Players and hosts use the cartoon kit: big heads with a jaw, layered hair, eyes with lids and brows, mouths, hoodies or vests, gloves, and a held weapon. The leader mark is a thin gold ring. A first-person pane hides that pane's own body, including couch seats.
+- Infected hosts have green skin, blotches, pale eyes, an open mouth with teeth, messy hair, and bare forearms under a vest. Restored hosts switch back to a calm face and warm skin. Stunned hosts still read cyan.
 - Howlers have a crest. Brutes are bald, broader, and larger.
-- Trees use rounded canopies. Shacks have walls, windows, a door, and a pitched roof. The infirmary is a canvas tent.
-- Loot is a brown crate with a lighter lid and a dark band.
-- Field fog is a little closer so distant trees haze out. Combat still uses the same hit rules.
+- Trees use rounded canopies set higher so the third-person camera stays clear. Shacks have siding, windows, a door, a porch, a chimney, and a pitched roof. The infirmary is a canvas tent.
+- Chunks draw a road cross, sidewalks, street lamps with a wire, parked cars, corner houses, and bushes. Loot is a brown crate with a lighter lid and a dark band.
+- Day sky is a pale haze. Field fog sits closer so the street reads dusty. Combat still uses the same hit rules.
 
 ## Still open
 

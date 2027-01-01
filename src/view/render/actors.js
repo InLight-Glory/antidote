@@ -7,9 +7,9 @@
   var A = root.ANTIDOTE = root.ANTIDOTE || {};
 
   var HOST_LOOK = {
-    drifter: { skin: 0x8fbf78, cloth: 0x4a5560, scale: [1, 1, 1] },
-    howler: { skin: 0x78a86c, cloth: 0x6a3038, scale: [1, 1, 1] },
-    brute: { skin: 0x6d9460, cloth: 0x3a4038, scale: [1.35, 1.22, 1.3] }
+    drifter: { skin: 0x8fbf78, cloth: 0xb07078, pants: 0x4a4038, hair: 0x1c1814, scale: [1, 1, 1] },
+    howler: { skin: 0x78a86c, cloth: 0x6a3038, pants: 0x2c3330, hair: 0x2a2030, scale: [1, 1, 1] },
+    brute: { skin: 0x6d9460, cloth: 0x3a4038, pants: 0x2a2e28, hair: 0x1a1814, scale: [1.35, 1.22, 1.3] }
   };
   var RESTORED_SKIN = 0xe2b48c;
   var RESTORED_CLOTH = { drifter: 0x3f7a5c, howler: 0x7a5a3a, brute: 0x3f5f7a };
@@ -66,22 +66,27 @@
     function makeHost(rec) {
       var look = HOST_LOOK[rec.kind];
       var built = A.view.styleKit.makePerson(T, {
-        skin: look.skin, cloth: look.cloth, pants: 0x2c3330, hair: rec.kind === 'howler' ? 0x2a2030 : 0x1c1814,
-        infected: true, headScale: rec.kind === 'brute' ? 0.98 : (rec.kind === 'howler' ? 1.08 : 1.02),
-        bulk: rec.kind === 'brute' ? 1.12 : 1, bald: rec.kind === 'brute'
+        skin: look.skin, cloth: look.cloth, pants: look.pants, hair: look.hair,
+        infected: true, headScale: rec.kind === 'brute' ? 1.02 : (rec.kind === 'howler' ? 1.14 : 1.08),
+        bulk: rec.kind === 'brute' ? 1.12 : 1, bald: rec.kind === 'brute', crest: rec.kind === 'howler',
+        vest: rec.kind === 'drifter' ? 0x3a3430 : 0x2a2e32, glove: rec.kind === 'drifter' ? 0x5a3a58 : 0x2a2420
       });
-      var skin = built.skin, cloth = built.cloth;
+      var skin = built.skin, cloth = built.cloth, pants = built.pants;
       var g = built.group;
       var body = built.body;
       body.scale.set(look.scale[0], look.scale[1], look.scale[2]);
       var armL = built.armL, armR = built.armR, head = built.head;
       var growths = built.marks.slice();
       if (rec.kind === 'howler') {
-        var crest = new T.Mesh(new T.ConeGeometry(0.08, 0.28, 6), shared.growth);
-        crest.position.set(0, 0.28, 0.02);
+        var crest = new T.Mesh(new T.ConeGeometry(0.08, 0.32, 6), shared.growth);
+        crest.position.set(0, 0.42, 0.02);
         head.add(crest);
         growths.push(crest);
       }
+      var blob = new T.Mesh(new T.CircleGeometry(0.58, 16), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
+      blob.rotation.x = -Math.PI / 2;
+      blob.position.y = 0.04;
+      g.add(blob);
       var ringBg = new T.Mesh(geo.ringBg, shared.ringBg);
       ringBg.rotation.x = -Math.PI / 2;
       var arcMat = new T.MeshBasicMaterial({ color: 0x4fe3e3, side: T.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false });
@@ -92,7 +97,7 @@
       ring.visible = false;
       scene.add(g);
       scene.add(ring);
-      return { g: g, body: body, skin: skin, cloth: cloth, armL: armL, armR: armR, head: head, growths: growths, ring: ring, arc: arc, arcMat: arcMat, arcStep: -1, kind: rec.kind, fsm: '', look: built };
+      return { g: g, body: body, skin: skin, cloth: cloth, pants: pants, armL: armL, armR: armR, head: head, growths: growths, ring: ring, arc: arc, arcMat: arcMat, arcStep: -1, kind: rec.kind, fsm: '', look: built };
     }
 
     function setArc(o, progress) {
@@ -112,11 +117,14 @@
       var lost = rec.fsm === 'lost';
       o.skin.color.setHex(lost ? LOST : restored ? RESTORED_SKIN : cared ? STUN_SKIN : look.skin);
       o.cloth.color.setHex(lost ? 0x444444 : restored ? RESTORED_CLOTH[rec.kind] : cared ? STUN_CLOTH : look.cloth);
+      if (o.pants) o.pants.color.setHex(lost ? 0x3a3a3a : restored ? 0x3a4450 : cared ? 0x1f6a72 : look.pants);
+      if (o.look && o.look.vest) o.look.vest.color.setHex(lost ? 0x3a3a3a : restored ? 0x3a4450 : cared ? 0x1a5a62 : (rec.kind === 'drifter' ? 0x3a3430 : 0x2a2e32));
       o.skin.emissive.setHex(cared ? 0x0f4a4a : 0x000000);
       o.cloth.emissive.setHex(cared ? 0x062a30 : 0x000000);
       for (var i = 0; i < o.growths.length; i++) o.growths[i].visible = !restored;
       if (o.look && o.look.setMood) o.look.setMood(restored ? 'restored' : lost ? 'lost' : 'infected');
       o.skin.transparent = o.cloth.transparent = lost;
+      if (o.pants) o.pants.transparent = lost;
       // Infected reach forward; patients rest their arms; restored hosts stand easy.
       var reach = rec.fsm === 'chase' ? -1.2 : (cared || lost || restored ? 0 : -0.45);
       o.armL.rotation.x = o.armR.rotation.x = reach;
@@ -137,6 +145,7 @@
       if (rec.fsm === 'lost') {
         var op = 1 - rec.fade;
         o.skin.opacity = o.cloth.opacity = op;
+        if (o.pants) o.pants.opacity = op;
       }
       var appeal = rec.appeal !== null && rec.appeal !== undefined;
       var showRing = rec.fsm === 'administering' || rec.fsm === 'stabilizing' || appeal;
@@ -157,6 +166,7 @@
       scene.remove(o.ring);
       o.skin.dispose();
       o.cloth.dispose();
+      if (o.pants) o.pants.dispose();
       o.arc.geometry.dispose();
       o.arcMat.dispose();
       delete hosts[id];
@@ -175,10 +185,13 @@
       g.add(body);
       var s = boss ? 2.8 : (guard ? 1.7 : 1);
       body.scale.set(s, s, s);
-      part(body, geo.bugBody, mat, 0, 0.36, 0.08, 1, 0.55, 1.35);
-      part(body, geo.bugHead, mat, 0, 0.38, -0.42, 1, 1, 1);
-      part(body, geo.box, shared.eye, -0.07, 0.43, -0.55, 0.04, 0.04, 0.04);
-      part(body, geo.box, shared.eye, 0.07, 0.43, -0.55, 0.04, 0.04, 0.04);
+      part(body, geo.bugBody, mat, 0, 0.36, 0.08, 1.05, 0.62, 1.4);
+      part(body, geo.bugHead, mat, 0, 0.4, -0.44, 1.05, 1.05, 1.05);
+      part(body, geo.bugHead, mat, 0, 0.48, 0.18, 0.7, 0.35, 0.9);
+      part(body, geo.box, shared.eye, -0.07, 0.44, -0.56, 0.05, 0.05, 0.05);
+      part(body, geo.box, shared.eye, 0.07, 0.44, -0.56, 0.05, 0.05, 0.05);
+      part(body, geo.box, shared.eye, -0.04, 0.46, -0.57, 0.02, 0.02, 0.02);
+      part(body, geo.box, shared.eye, 0.1, 0.46, -0.57, 0.02, 0.02, 0.02);
       var legs = [];
       for (var i = 0; i < 6; i++) {
         var side = i < 3 ? -1 : 1;
@@ -331,38 +344,59 @@
     camera.add(vm);
     var guns = {};
     (function buildGuns() {
-      var dark = flat(0x1c1e22), metal = flat(0x5c6770), cyan = new T.MeshBasicMaterial({ color: 0x4fe3e3 });
+      var dark = flat(0x1c1e22), metal = flat(0x8a949c), cyan = new T.MeshBasicMaterial({ color: 0x4fe3e3 });
       var green = flat(0x3d8f4a), lime = new T.MeshBasicMaterial({ color: 0x9adf6a });
-      var skin = flat(0xe0b089), sleeve = flat(0xd4a24a);
-      var barrel = new T.CylinderGeometry(0.018, 0.02, 0.16, 8);
+      var grip = flat(0x3a2a22), sleeve = flat(0xd4a24a), glove = flat(0x2c2824);
+      var barrel = new T.CylinderGeometry(0.02, 0.024, 0.28, 12);
       barrel.rotateX(Math.PI / 2);
       var tq = new T.Group();
-      part(tq, geo.box, dark, 0, -0.09, 0.03, 0.05, 0.15, 0.075).rotation.x = 0.35;
-      part(tq, geo.box, metal, 0, 0.02, -0.08, 0.058, 0.062, 0.26);
-      part(tq, geo.box, dark, 0, 0.055, -0.06, 0.05, 0.018, 0.22);
-      part(tq, geo.box, dark, 0, -0.01, -0.02, 0.05, 0.04, 0.12);
-      part(tq, barrel, dark, 0, 0.025, -0.26, 1, 1, 1);
-      part(tq, geo.box, cyan, 0, 0.03, -0.35, 0.026, 0.026, 0.026);
-      part(tq, geo.box, dark, 0, 0.06, -0.16, 0.014, 0.018, 0.028);
-      tq.rotation.y = -0.18;
-      tq.rotation.z = 0.04;
+      part(tq, geo.box, grip, 0.0, -0.16, 0.07, 0.068, 0.26, 0.1).rotation.x = 0.32;
+      part(tq, geo.box, dark, 0.0, -0.03, 0.0, 0.064, 0.06, 0.18);
+      part(tq, geo.box, metal, 0.0, 0.035, -0.12, 0.07, 0.055, 0.4);
+      part(tq, geo.box, dark, 0.0, 0.072, -0.08, 0.062, 0.022, 0.34);
+      for (var si = 0; si < 6; si++) part(tq, geo.box, metal, 0, 0.086, 0.08 - si * 0.032, 0.074, 0.01, 0.012);
+      part(tq, barrel, dark, 0, 0.038, -0.42, 1.15, 1.15, 1.15);
+      part(tq, geo.box, cyan, 0, 0.04, -0.58, 0.03, 0.03, 0.03);
+      part(tq, geo.box, dark, 0, 0.1, -0.28, 0.016, 0.03, 0.03);
+      part(tq, geo.box, metal, 0, 0.1, 0.1, 0.022, 0.028, 0.03);
+      part(tq, geo.box, dark, 0, -0.055, -0.02, 0.018, 0.045, 0.07);
+      part(tq, geo.box, metal, 0.042, 0.04, -0.08, 0.012, 0.03, 0.08);
+      tq.scale.set(1.55, 1.55, 1.55);
+      tq.rotation.y = 0.55;
+      tq.rotation.x = 0.04;
+      tq.rotation.z = -0.06;
       var bt = new T.Group();
-      var rod = part(bt, geo.box, dark, 0, 0.12, -0.12, 0.04, 0.04, 0.62);
+      var rod = part(bt, geo.box, dark, 0, 0.12, -0.12, 0.05, 0.05, 0.72);
       rod.rotation.x = 0.55;
-      part(bt, geo.box, metal, 0, -0.06, 0.05, 0.055, 0.13, 0.055);
+      part(bt, geo.box, metal, 0, -0.06, 0.05, 0.07, 0.16, 0.07);
+      part(bt, geo.box, grip, 0, 0.02, 0.08, 0.055, 0.055, 0.18).rotation.x = 0.55;
       var pg = new T.Group();
-      part(pg, geo.box, green, 0, 0, -0.04, 0.12, 0.12, 0.38);
-      part(pg, geo.box, lime, 0, 0.09, -0.02, 0.075, 0.06, 0.16);
-      part(pg, barrel, dark, 0, 0.01, -0.28, 1.6, 1.6, 1.3);
-      part(pg, geo.box, dark, 0, -0.11, 0.06, 0.05, 0.13, 0.06).rotation.x = 0.25;
+      part(pg, geo.box, green, 0, 0, -0.06, 0.15, 0.15, 0.5);
+      part(pg, geo.box, lime, 0, 0.11, -0.04, 0.08, 0.07, 0.2);
+      part(pg, barrel, dark, 0, 0.02, -0.36, 1.8, 1.8, 1.5);
+      part(pg, geo.box, dark, 0, -0.13, 0.07, 0.06, 0.16, 0.07).rotation.x = 0.25;
+      part(pg, geo.box, metal, 0, 0.03, -0.26, 0.16, 0.045, 0.09);
       guns = { tranq: tq, baton: bt, purge: pg };
-      var hand = new T.Mesh(new T.SphereGeometry(0.07, 10, 8), skin);
-      hand.position.set(0.0, -0.12, 0.06);
-      hand.scale.set(1.2, 0.9, 1.15);
-      var arm = new T.Mesh(new T.CylinderGeometry(0.05, 0.065, 0.32, 8), sleeve);
-      arm.position.set(0.03, -0.26, 0.18);
-      arm.rotation.x = 1.05;
-      vm.add(tq, bt, pg, hand, arm);
+      var hand = new T.Mesh(new T.SphereGeometry(0.09, 12, 10), glove);
+      hand.position.set(-0.02, -0.08, 0.1);
+      hand.scale.set(1.55, 1.05, 1.4);
+      var thumb = new T.Mesh(new T.SphereGeometry(0.034, 8, 6), glove);
+      thumb.position.set(-0.05, -0.08, 0.05);
+      thumb.scale.set(1, 1.3, 1);
+      var finger = new T.Mesh(new T.SphereGeometry(0.028, 8, 6), glove);
+      finger.position.set(0.03, -0.16, 0.04);
+      finger.scale.set(1, 1.55, 1);
+      var finger2 = new T.Mesh(new T.SphereGeometry(0.024, 8, 6), glove);
+      finger2.position.set(0.06, -0.14, 0.02);
+      finger2.scale.set(1, 1.35, 1);
+      var arm = new T.Mesh(new T.CylinderGeometry(0.065, 0.085, 0.46, 10), sleeve);
+      arm.position.set(0.05, -0.26, 0.28);
+      arm.rotation.x = 1.02;
+      var cuff = new T.Mesh(new T.CylinderGeometry(0.078, 0.078, 0.06, 10), sleeve);
+      cuff.position.set(0.03, -0.16, 0.16);
+      cuff.rotation.x = 1.02;
+      vm.add(tq, bt, pg, hand, thumb, finger, finger2, arm, cuff);
+      vm.userData.sleeve = sleeve;
     })();
     var lastFireCd = 0;
     var kick = 0;
@@ -372,13 +406,14 @@
       var p = ctx.player;
       vm.visible = !!p && ctx.cameraKind === 'first' && p.mode === 'field' && typeof p.hp === 'number';
       if (!vm.visible) return;
+      if (vm.userData.sleeve && p.color) vm.userData.sleeve.color.set(p.color);
       for (var w in guns) guns[w].visible = w === p.weapon;
       if (p.fireCd > lastFireCd + 1e-6) kick = 1;
       lastFireCd = p.fireCd;
       kick = Math.max(0, kick - dt * 5);
       aimBlend += ((p.aim && p.weapon !== 'baton' ? 1 : 0) - aimBlend) * Math.min(1, dt * 12);
       var bob = p.sprinting ? Math.sin(clock * 12) * 0.012 : 0;
-      vm.position.set(0.26 * (1 - aimBlend), -0.22 + 0.05 * aimBlend + bob, -0.58 + 0.06 * aimBlend + kick * 0.05);
+      vm.position.set(0.28 * (1 - aimBlend), -0.24 + 0.04 * aimBlend + bob, -0.5 + 0.05 * aimBlend + kick * 0.05);
       if (p.weapon === 'baton') {
         vm.rotation.set(-kick * 1.1, kick * 0.6, kick * 0.5);
       } else {

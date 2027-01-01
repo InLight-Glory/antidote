@@ -35,12 +35,13 @@
     function thirdPerson(p, dt) {
       var cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
       var fx = -Math.sin(p.yaw) * cp, fy = sp, fz = -Math.cos(p.yaw) * cp;
-      var py = p.y + mv.thirdPersonHeight;
+      var py = p.y + mv.thirdPersonHeight + 0.18;
       // Over the right shoulder, held inside any solid beside the player.
       var rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
       var side = A.world.collision.raycast(opts.solidsNear(p.x, p.z), p.x, p.z, rx, rz, mv.thirdPersonShoulder, py - 1.6, py + 1.0, 0.2);
       var px = p.x + rx * side, pz = p.z + rz * side;
-      var want = mv.thirdPersonBack;
+      // Visual pull-back so the chunky head and torso read. Collision pull-in still uses the same solids.
+      var want = mv.thirdPersonBack * 1.55;
       var horiz = want * cp;
       var target = want;
       if (horiz > 0.05) {

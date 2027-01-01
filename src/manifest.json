@@ -68,6 +68,7 @@
   "view": [
     "src/view/render/cameraRig.js",
     "src/view/render/weatherFx.js",
+    "src/view/render/lookKit.js",
     "src/view/render/styleKit.js",
     "src/view/render/actors.js",
     "src/view/render/mapLayer.js",
