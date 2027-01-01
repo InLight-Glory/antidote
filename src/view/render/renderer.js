@@ -53,8 +53,8 @@
     var mats = {
       pine: flat(0x3a7d40),
       pineDark: flat(0x2c6434),
-      oak: flat(0x458a3c),
-      oakLight: flat(0x5a9a46),
+      oak: flat(0x3d7a38),
+      oakLight: flat(0x4e8c40),
       trunk: flat(0x6b442c, { map: barkMap }),
       rock: flat(0x8a8680),
       rockDark: flat(0x6e6a64),
@@ -122,12 +122,13 @@
         part(g, geo.oakSmall, mats.pine, t.x - Math.cos(spin) * 0.28 * s, y + 4.95 * s, t.z - Math.sin(spin) * 0.22 * s, s * 0.62, s * 0.72, s * 0.62);
         part(g, geo.oakSmall, mats.pineDark, t.x, y + 5.4 * s, t.z, s * 0.4, s * 0.55, s * 0.4);
       } else {
-        part(g, geo.oakBig, mats.oak, t.x, y + 4.15 * s, t.z, s * 0.82, s * 0.7, s * 0.84).rotation.y = spin;
-        part(g, geo.oakSmall, mats.oakLight, t.x + Math.cos(spin) * 0.7 * s, y + 4.0 * s, t.z + Math.sin(spin) * 0.58 * s, s * 0.68, s * 0.55, s * 0.64);
-        part(g, geo.oakSmall, mats.oak, t.x - Math.cos(spin) * 0.62 * s, y + 4.45 * s, t.z - Math.sin(spin) * 0.48 * s, s * 0.62, s * 0.55, s * 0.6);
-        part(g, geo.oakSmall, mats.oakLight, t.x + Math.sin(spin) * 0.26 * s, y + 4.9 * s, t.z - Math.cos(spin) * 0.22 * s, s * 0.5, s * 0.48, s * 0.48);
-        part(g, geo.oakSmall, mats.oak, t.x - 0.16 * s, y + 3.85 * s, t.z + 0.5 * s, s * 0.48, s * 0.42, s * 0.46);
-        part(g, geo.oakSmall, mats.oakLight, t.x + 0.38 * s, y + 4.55 * s, t.z - 0.32 * s, s * 0.44, s * 0.4, s * 0.42);
+        part(g, geo.oakBig, mats.oak, t.x, y + 4.2 * s, t.z, s * 1.05, s * 0.62, s * 0.95).rotation.y = spin;
+        part(g, geo.oakSmall, mats.oakLight, t.x + Math.cos(spin) * 0.95 * s, y + 4.05 * s, t.z + Math.sin(spin) * 0.7 * s, s * 0.72, s * 0.48, s * 0.66);
+        part(g, geo.oakSmall, mats.oak, t.x - Math.cos(spin) * 0.85 * s, y + 4.4 * s, t.z - Math.sin(spin) * 0.6 * s, s * 0.68, s * 0.5, s * 0.62);
+        part(g, geo.oakSmall, mats.oakLight, t.x + Math.sin(spin) * 0.35 * s, y + 4.85 * s, t.z - Math.cos(spin) * 0.3 * s, s * 0.55, s * 0.46, s * 0.5);
+        part(g, geo.oakSmall, mats.oak, t.x - 0.25 * s, y + 3.9 * s, t.z + 0.7 * s, s * 0.58, s * 0.4, s * 0.52);
+        part(g, geo.oakSmall, mats.oakLight, t.x + 0.5 * s, y + 4.55 * s, t.z - 0.45 * s, s * 0.48, s * 0.38, s * 0.46);
+        part(g, geo.oakSmall, mats.oak, t.x - 0.55 * s, y + 4.7 * s, t.z + 0.15 * s, s * 0.42, s * 0.36, s * 0.4);
       }
     }
 

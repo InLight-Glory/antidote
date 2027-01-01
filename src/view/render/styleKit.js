@@ -86,12 +86,12 @@
       return hair;
     }
     // Hair sits outside the head. Centers are in head-local units; R is the head radius.
-    head.add(mesh(T, g.hair, hair, 0, R * 0.7, R * 0.22, 2.35, 1.05, 2.15));
-    head.add(mesh(T, g.hair, hairLite, 0, R * 0.05, R * 0.82, 1.7, 1.55, 0.9));
-    head.add(mesh(T, g.hair, hair, -R * 0.55, R * 0.12, R * 0.45, 0.7, 1.05, 0.62));
-    head.add(mesh(T, g.hair, hair, R * 0.58, R * 0.08, R * 0.4, 0.66, 1.0, 0.58));
-    head.add(mesh(T, g.hair, hair, -R * 0.42, R * 0.55, R * 0.28, 1.15, 0.85, 1.05));
-    head.add(mesh(T, g.hair, hairLite, R * 0.46, R * 0.5, R * 0.22, 1.1, 0.9, 1.0));
+    head.add(mesh(T, g.hair, hair, 0, R * 0.7, R * 0.2, 2.4, 1.2, 2.2));
+    head.add(mesh(T, g.hair, hairLite, 0, R * 0.22, R * 0.78, 1.9, 1.35, 0.95));
+    head.add(mesh(T, g.hair, hair, -R * 0.5, R * 0.18, R * 0.42, 0.85, 1.15, 0.7));
+    head.add(mesh(T, g.hair, hairLite, R * 0.52, R * 0.14, R * 0.38, 0.8, 1.1, 0.66));
+    head.add(mesh(T, g.hair, hair, -R * 0.38, R * 0.52, R * 0.3, 1.05, 0.8, 0.95));
+    head.add(mesh(T, g.hair, hairLite, R * 0.4, R * 0.48, R * 0.26, 1.0, 0.78, 0.9));
     var spots = infected
       ? [
         [-0.78, 0.42, 0.18, 1.05, 1.15, 0.85], [0.8, 0.38, 0.14, 1.08, 1.2, 0.82],
@@ -176,6 +176,7 @@
     body.add(mesh(T, g.hip, pants, 0, 0.62, 0, 1.15 * bulk, 0.72, 0.85 * bulk));
     body.add(mesh(T, g.torso, cloth, 0, 0.9, 0, 1.02 * bulk, 1.12, 0.74 * bulk));
     body.add(mesh(T, g.jacket, cloth, 0, 0.96, 0.01, 1.1 * bulk, 1.0, 0.82 * bulk));
+    body.add(mesh(T, g.jacket, trim, 0, 0.74, 0.01, 1.12 * bulk, 0.28, 0.84 * bulk));
     body.add(mesh(T, g.pad, cloth, -0.27 * bulk, 1.1, 0, 1.05, 0.48, 0.82));
     body.add(mesh(T, g.pad, cloth, 0.27 * bulk, 1.1, 0, 1.05, 0.48, 0.82));
     var collar = mesh(T, g.collar, trim, 0, 1.18, 0.01, 1.1, 1.1, 1.1);
