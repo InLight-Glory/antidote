@@ -83,7 +83,7 @@
     var skin = smooth(T, opts.skin);
     var cloth = smooth(T, opts.cloth);
     var pants = smooth(T, opts.pants || 0x2a3140);
-    var shoe = smooth(T, opts.shoe || 0x1c1a18);
+    var shoe = smooth(T, opts.shoe || 0x241c16);
     var bulk = opts.bulk || 1;
 
     [-1, 1].forEach(function (side) {
@@ -95,7 +95,7 @@
     body.add(mesh(T, g.pad, cloth, -0.26 * bulk, 1.18, 0, 1.15, 0.72, 0.95));
     body.add(mesh(T, g.pad, cloth, 0.26 * bulk, 1.18, 0, 1.15, 0.72, 0.95));
     body.add(mesh(T, g.belt, cloth, 0, 0.78, 0, 1.05 * bulk, 1.6, 0.78 * bulk));
-    body.add(mesh(T, g.belt, pants, 0, 0.7, 0, bulk, 1, 0.85 * bulk));
+    body.add(mesh(T, g.belt, smooth(T, 0x3a2a20), 0, 0.7, 0, 1.02 * bulk, 1.15, 0.88 * bulk));
     if (infected) {
       var pad = smooth(T, 0x2a2c30);
       body.add(mesh(T, g.pad, pad, -0.28 * bulk, 1.16, 0.02, 1.3, 0.7, 1.1));

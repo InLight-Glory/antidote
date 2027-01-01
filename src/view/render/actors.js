@@ -338,7 +338,8 @@
       barrel.rotateX(Math.PI / 2);
       var tq = new T.Group();
       part(tq, geo.box, dark, 0, -0.09, 0.03, 0.05, 0.15, 0.075).rotation.x = 0.35;
-      part(tq, geo.box, metal, 0, 0.02, -0.08, 0.062, 0.07, 0.28);
+      part(tq, geo.box, metal, 0, 0.02, -0.08, 0.058, 0.062, 0.26);
+      part(tq, geo.box, dark, 0, 0.055, -0.06, 0.05, 0.018, 0.22);
       part(tq, geo.box, dark, 0, -0.01, -0.02, 0.05, 0.04, 0.12);
       part(tq, barrel, dark, 0, 0.025, -0.26, 1, 1, 1);
       part(tq, geo.box, cyan, 0, 0.03, -0.35, 0.026, 0.026, 0.026);

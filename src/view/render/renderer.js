@@ -70,7 +70,7 @@
       pyramid: new T.ConeGeometry(Math.SQRT1_2, 1, 4)
     };
     geo.pyramid.rotateY(Math.PI / 4);
-    var groundColors = [0x6d8f4a, 0x628445, 0x74884c, 0x7d7a4e];
+    var groundColors = [0x4e7340, 0x466838, 0x567244, 0x6a6840];
     var DIMS = A.dataApi.balance().collision.poi;
 
     function part(g, geom, mat, x, y, z, sx, sy, sz) {
